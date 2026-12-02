@@ -62,7 +62,7 @@
     if (!parsed.records.length) { err.textContent = '檔案裡沒有任何可計算的資料列。'; err.hidden = false; $('report').hidden = true; return; }
     state.parsed = parsed;
     $('fileInfo').textContent = '已載入：' + filename + '（' + dec.encoding + (dec.encoding === 'Big5' ? '，已自動辨識' : '') + '，共 ' + parsed.totalLines + ' 列）';
-    var base = C.defaultBaseDate(K.latestDate(parsed.records));
+    var base = C.defaultBaseDate(parsed.latestDate);
     $('baseDate').value = iso(base);
     $('baseNote').textContent = '預設＝最晚單據日期所在月的最後一天，可修改，改完立即重算。';
     $('report').hidden = false;
@@ -142,24 +142,24 @@
     clear($('overdueTable')).appendChild(table(
       [{ h: '客戶' }, { h: '訂單單號' }, { h: '單據日期' }, { h: '到期日' }, { h: '收款日期' }, { h: '金額（元）', num: 1 }, { h: '逾期天數', num: 1 }],
       R.overdue.map(function (o) {
-        var c = R.customerByUbn[o.rec.ubn];
+        var c = R.customerByUbn.get(o.rec.ubn);
         return [c.name, o.rec.orderNo, iso(o.rec.date), iso(o.rec.due), o.rec.paid ? iso(o.rec.paid) + '（晚於基準日）' : '未收', money(o.rec.amount), o.days];
       })));
     clear($('arPendingTable')).appendChild(table([{ h: '客戶' }, { h: '訂單單號' }, { h: '單據日期' }, { h: '金額（元）', num: 1 }],
-      R.arPending.map(function (r) { return [R.customerByUbn[r.ubn].name, r.orderNo, iso(r.date), money(r.amount)]; })));
+      R.arPending.map(function (r) { return [R.customerByUbn.get(r.ubn).name, r.orderNo, iso(r.date), money(r.amount)]; })));
 
     // 低於成本
     clear($('belowTable')).appendChild(table(
       [{ h: '客戶' }, { h: '訂單單號' }, { h: '單據日期' }, { h: '品號' }, { h: '數量', num: 1 }, { h: '單價', num: 1 }, { h: '單位成本', num: 1 }, { h: '虧損（元）', num: 1 }],
       R.belowCost.map(function (x) {
         var r = x.rec;
-        return [R.customerByUbn[r.ubn].name, r.orderNo, iso(r.date), r.product, money(r.qty), r.price.toFixed(2) + (r.flags.length ? '（回推）' : ''), r.cost.toFixed(2), money(x.loss)];
+        return [R.customerByUbn.get(r.ubn).name, r.orderNo, iso(r.date), r.product, money(r.qty), r.price.toFixed(2) + (r.flags.some(function (f) { return f.indexOf('回推') >= 0; }) ? '（回推）' : ''), r.cost.toFixed(2), money(x.loss)];
       })));
 
     // 待處理與提示
-    clear($('pendingTable')).appendChild(table([{ h: '檔案列號', num: 1 }, { h: '客戶代號' }, { h: '原因' }],
+    clear($('pendingTable')).appendChild(table([{ h: 'CSV 行號', num: 1 }, { h: '客戶代號' }, { h: '原因' }],
       pz.pending.map(function (p) { return [p.line, p.code, p.reason]; })));
-    clear($('flagTable')).appendChild(table([{ h: '檔案列號', num: 1 }, { h: '客戶代號' }, { h: '提示' }],
+    clear($('flagTable')).appendChild(table([{ h: 'CSV 行號', num: 1 }, { h: '客戶代號' }, { h: '提示' }],
       R.flagged.map(function (r) { return [r.line, r.code, r.flags.join('；')]; })));
   }
 

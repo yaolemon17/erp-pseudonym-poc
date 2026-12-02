@@ -76,7 +76,7 @@ function makeCustomer(code, name, opt = {}) {
   const no = code.slice(1);
   return {
     code, name, ubn: opt.ubn || fakeUbn(rand() < 0.15), // 約 15% 統編以 0 開頭（D4）
-    contact: pick(SURNAME) + '測試', phone: `0${randInt(2, 8)}-2000-${no}`,
+    contact: pick(SURNAME) + '測試', phone: `0${randInt(2, 8)}-0000-${no}`, // 局碼 0000 不會配發給一般用戶，明顯是測試號碼
     email: `contact.${code.toLowerCase()}@buyer-${no}.example`,
     addr: `測試市虛構區範例路 ${Number(no)} 號`, sales: pick(SALES), terms: opt.terms || pick([30, 60]),
   };

@@ -14,54 +14,59 @@
     }
   }
 
-  // 標準 CSV 解析：支援雙引號、欄內逗號與換行
+  // 標準 CSV 解析：支援雙引號、欄內逗號與換行；每列記下「檔案實體行號」方便回頭找資料
+  // 引號沒有結束 → 回傳錯誤，不吞掉後面的資料列
   function parseCSV(text) {
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-    var rows = [], row = [], cell = '', i = 0, q = false;
-    while (i < text.length) {
+    var rows = [], row = [], cell = '', q = false, line = 1, rowLine = 1, quoteLine = 0;
+    for (var i = 0; i < text.length; i++) {
       var c = text[i];
       if (q) {
         if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-        else cell += c;
-      } else if (c === '"') q = true;
+        else { if (c === '\n') line++; cell += c; }
+      } else if (c === '"' && cell === '') { q = true; quoteLine = line; }
       else if (c === ',') { row.push(cell); cell = ''; }
       else if (c === '\n' || c === '\r') {
         if (c === '\r' && text[i + 1] === '\n') i++;
-        row.push(cell); rows.push(row); row = []; cell = '';
-      } else cell += c;
-      i++;
+        row.push(cell); row.line = rowLine; rows.push(row);
+        row = []; cell = ''; line++; rowLine = line;
+      } else cell += c; // 未加引號欄位中的 " 視為一般字元保留
     }
-    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-    return rows.filter(function (r) { return !(r.length === 1 && r[0].trim() === ''); });
+    if (q) return { rows: null, error: 'CSV 第 ' + quoteLine + ' 行的雙引號沒有結束，可能是備註欄格式損壞。為避免少算資料，整份檔案未讀取，請回 ERP 重新匯出。' };
+    if (cell !== '' || row.length) { row.push(cell); row.line = rowLine; rows.push(row); }
+    return { rows: rows.filter(function (r) { return !(r.length === 1 && r[0].trim() === ''); }) };
   }
 
-  // 全形數字、負號、小數點、逗號轉半形
+  // 全形數字、負號、小數點、逗號、斜線轉半形
   function toHalf(s) {
-    return String(s).replace(/[０-９．，－]/g, function (c) {
-      return { '．': '.', '，': ',', '－': '-' }[c] || String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+    return String(s).replace(/[０-９．，－／]/g, function (c) {
+      return { '．': '.', '，': ',', '－': '-', '／': '/' }[c] || String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
     });
   }
 
-  // 數字：空白回傳 null；看不懂回傳 NaN
+  // 數字：空白回傳 null；看不懂回傳 NaN。千分位只接受正確格式（1,234,567.8），不接受 1,2,3
   function parseNum(s) {
-    var t = toHalf(s).trim().replace(/,/g, '');
+    var t = toHalf(s).trim();
     if (t === '') return null;
+    if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
     return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
   }
 
-  // 日期：西元（2026/07/03）或民國（115/07/03、115/7/3），分隔符 / - . 皆可
+  // 日期：4 碼年＝西元（2026/07/03）；2～3 碼年＝民國（115/07/03、115/7/3）；分隔符 / - . 皆可
   function parseDate(s) {
     var m = toHalf(s).trim().match(/^(\d{2,4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
     if (!m) return null;
     var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-    if (y < 1911) y += 1911;
+    if (m[1].length <= 3) y += 1911;
     var dt = new Date(Date.UTC(y, mo - 1, d));
     return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? dt : null;
   }
 
-  // 解析整份檔案 → { ok, error, encoding, records, pending, totalLines }
+  // 解析整份檔案 → { ok, error, encoding, records, pending, totalLines, latestDate }
   function parseFile(text, encoding) {
-    var rows = parseCSV(text);
+    var parsed = parseCSV(text);
+    if (parsed.error) return { ok: false, error: parsed.error };
+    var rows = parsed.rows;
     if (!rows.length) return { ok: false, error: '檔案是空的。' };
     var head = rows[0].map(function (h) { return h.trim(); });
     var bad = [];
@@ -69,16 +74,18 @@
     if (head.length !== HEADER.length) bad.unshift('欄位數應為 20 欄，檔案是 ' + head.length + ' 欄');
     if (bad.length) return { ok: false, error: '欄位格式和 ERP 規格不符，未讀取任何資料：\n' + bad.slice(0, 5).join('\n') };
 
-    var records = [], pending = [];
+    var records = [], pending = [], latest = null;
     for (var i = 1; i < rows.length; i++) {
-      var r = rows[i], line = i + 1; // 第 1 列是欄名
+      var r = rows[i], line = r.line; // CSV 實體行號（含欄名那一行）
       if (r.length !== 20) { pending.push({ line: line, code: r[2] || '', reason: '欄數不是 20 欄（' + r.length + ' 欄）' }); continue; }
       var t = r.map(function (v) { return v.trim(); });
       var rec = {
-        line: line, dateText: t[0], date: parseDate(t[0]), orderNo: t[1], code: t[2], name: t[3], ubn: t[4],
+        line: line, date: parseDate(t[0]), orderNo: t[1], code: t[2], name: t[3], ubn: t[4],
         product: t[10], qty: parseNum(t[12]), price: parseNum(t[14]), cost: parseNum(t[15]), amount: parseNum(t[16]),
-        due: parseDate(t[17]), dueText: t[17], paid: parseDate(t[18]), paidText: t[18], flags: [],
+        due: parseDate(t[17]), paid: parseDate(t[18]), flags: [],
       };
+      // 預設基準日看「所有看得懂的單據日期」，包含之後被列為待處理的列
+      if (rec.date && (!latest || rec.date > latest)) latest = rec.date;
       var why = null;
       if (!rec.ubn) why = '統編空白';
       else if (!rec.date) why = '單據日期空白或看不懂';
@@ -91,14 +98,15 @@
       if (why) { pending.push({ line: line, code: rec.code, reason: why }); continue; }
 
       if (rec.price === null) { rec.price = rec.amount / rec.qty; rec.flags.push('單價由金額÷數量回推'); }
-      if (rec.amount === null) { rec.amount = round2(rec.qty * rec.price); rec.flags.push('未稅金額由數量×單價補算'); }
+      if (rec.amount === null) { rec.amount = rec.qty * rec.price; rec.flags.push('未稅金額由數量×單價補算'); }
       else if (Math.abs(rec.amount - rec.qty * rec.price) > 0.005) rec.flags.push('未稅金額 ≠ 數量×單價，以未稅金額為準');
+      if (!/^\d{8}$/.test(rec.ubn)) rec.flags.push('統編不是 8 碼數字（照常計算，請核對）');
+      if (rec.paid && rec.paid < rec.date) rec.flags.push('收款日期早於單據日期（視為已收，請確認是否為預收款）');
+      if (!rec.name) rec.flags.push('客戶名稱空白');
       records.push(rec);
     }
-    return { ok: true, encoding: encoding, records: records, pending: pending, totalLines: rows.length - 1 };
+    return { ok: true, encoding: encoding, records: records, pending: pending, totalLines: rows.length - 1, latestDate: latest };
   }
-
-  function round2(x) { return Math.round(x * 100) / 100; }
 
   root.ERP = root.ERP || {};
   root.ERP.parse = { HEADER: HEADER, decode: decode, parseCSV: parseCSV, parseFile: parseFile, parseDate: parseDate, parseNum: parseNum, toHalf: toHalf };

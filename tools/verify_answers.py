@@ -71,6 +71,12 @@ for i, r in enumerate(rows, start=2):  # 第 1 列是欄名
         why = "單位成本空白"
     elif price is None and (amt is None or qty == 0):
         why = "數量為零或金額空白，無法回推單價"
+    elif "BAD" in (price, amt):
+        why = "單價或金額看不懂"
+    elif r["帳款到期日"].strip() and parse_date(r["帳款到期日"]) is None:
+        why = "帳款到期日看不懂"
+    elif r["收款日期"].strip() and parse_date(r["收款日期"]) is None:
+        why = "收款日期看不懂"
     if why:
         pending.append((i, r["客戶代號"], why))
         continue
@@ -103,20 +109,24 @@ def gm(rev, cst):
     return None if rev == 0 else (rev - cst) / rev * 100
 
 
+CUR = (base.year, base.month)                                   # 本月＝基準日所在曆月
+PREV = (base.year - 1, 12) if base.month == 1 else (base.year, base.month - 1)  # 上月＝前一個曆月（不是「上一個有交易的月」）
+
+
 def tier(months):
-    ms = sorted(months)
-    cur = months[ms[-1]]
+    cur = months.get(CUR, [Decimal(0), Decimal(0)])
     g = gm(*cur)
     if g is None:
         return "待確認（收入為零）", g, None
-    prev = months[ms[-2]] if len(ms) > 1 else None
+    prev = months.get(PREV)
     pg = gm(*prev) if prev else None
     drop = (pg - g) if pg is not None else None
-    if g < 0 or (drop is not None and drop >= 5):
+    profit = cur[0] - cur[1]  # 虧損看毛利「金額」，不是毛利率正負
+    if profit < 0 or (drop is not None and drop >= 5):
         return "優先查核", g, drop
     if (drop is not None and 2 <= drop < 5) or (0 <= g < 10):
         return "留意", g, drop
-    if prev is None:
+    if pg is None:
         return "待確認（無前月）", g, drop
     return "未觸發警示", g, drop
 
@@ -166,3 +176,27 @@ for u, cs in codes.items():
 print(f"\n[提示] {len(notes)} 則（回推、補算、金額不符、晚於基準日）")
 for n in notes:
     print("  第", n[0], "列", n[1])
+
+# ---------- 斷言：與 docs/01 第 5 節標準答案不符就以非零結束（只在預設檔案＋預設基準日時檢查） ----------
+if len(sys.argv) == 1:
+    od = [(base - v["due"]).days for v in valid
+          if v["rev"] > 0 and v["due"] and v["due"] < base and (v["paid"] is None or v["paid"] > base)]
+    od_sum = sum(v["rev"] for v in valid if v["rev"] > 0 and v["due"] and v["due"] < base and (v["paid"] is None or v["paid"] > base))
+    tiers = {u: tier(m)[0] for u, m in agg.items()}
+    red = sorted("/".join(sorted(names[u])) for u, t in tiers.items() if t == "優先查核")
+    checks = [
+        ("總列數", len(rows), 333),
+        ("待處理筆數", len(pending), 5),
+        ("統編可能合法者", len(bad_ubn), 0),
+        ("逾期天數", sorted(od, reverse=True), [57, 42, 16]),
+        ("逾期合計", od_sum, Decimal(52000)),
+        ("優先查核", red, sorted(["範例緊固件股份有限公司", "虛構五金批發有限公司"])),
+        ("留意家數", sum(t == "留意" for t in tiers.values()), 0),
+        ("待確認家數", sum(t.startswith("待確認") for t in tiers.values()), 1),
+        ("低於成本虧損", [float((v["cost"] - v["price"]) * v["qty"]) for v in valid if v["qty"] > 0 and v["price"] < v["cost"]], [750.0, 360.0]),
+    ]
+    bad = [c for c in checks if c[1] != c[2]]
+    print("\n[斷言]")
+    for name, got, want in checks:
+        print(f"  {'通過' if got == want else '失敗'}｜{name}：{got}" + ("" if got == want else f"（應為 {want}）"))
+    sys.exit(1 if bad else 0)

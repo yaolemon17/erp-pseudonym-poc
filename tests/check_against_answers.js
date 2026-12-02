@@ -10,8 +10,8 @@ const ctx = { console, TextDecoder, crypto: require('crypto').webcrypto };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
 for (const f of ['config.js', 'parse.js', 'calc.js', 'handoff.js']) {
-  const p = path.join(ROOT, 'js', f);
-  if (fs.existsSync(p)) vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f });
+  // 必要模組缺席就直接失敗，不靜默跳過（Codex 複審指出）
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f });
 }
 const { ERP, CONFIG } = ctx;
 
@@ -32,7 +32,7 @@ function run(file, expectedEncoding) {
   expect('有效筆數', p.records.length, 328);
   expect('待處理', p.pending.map((x) => x.reason).sort(), ['單位成本空白或看不懂', '單據日期空白或看不懂', '數量為零，無法回推單價', '數量空白或看不懂', '統編空白'].sort());
 
-  const base = CONFIG.defaultBaseDate(ERP.calc.latestDate(p.records));
+  const base = CONFIG.defaultBaseDate(p.latestDate);
   expect('預設基準日', base.toISOString().slice(0, 10), '2026-10-31');
   const R = ERP.calc.compute(p.records, base, CONFIG);
   expect('客戶數（依統編歸戶）', R.customers.length, 32);
@@ -56,11 +56,12 @@ function run(file, expectedEncoding) {
   expect('低於成本', R.belowCost.map((b) => b.loss), [750, 360]);
   expect('提示（回推／不符）筆數', R.flagged.length, 5);
 
-  if (ERP.handoff) {
+  {
     R.pendingCount = p.pending.length;
     R.sourceRecords = p.records;
     const H = ERP.handoff.build(R, CONFIG);
-    if (file.endsWith('10.csv')) fs.writeFileSync(path.join(ROOT, 'tests', '_交接包範例_測試產出.txt'), H.text, 'utf8');
+    // 預設不落檔；要看範例才加環境變數 SAVE_SAMPLE=1
+    if (process.env.SAVE_SAMPLE && file.endsWith('10.csv')) fs.writeFileSync(path.join(ROOT, 'tests', '_交接包範例_測試產出.txt'), H.text, 'utf8');
     const txt = H.text;
     const leaks = p.records.flatMap((r) => [r.name, r.ubn, r.orderNo]).filter((v) => v && v.length >= 4 && txt.includes(v));
     expect('交接包不含客戶名／統編／單號', leaks.length, 0);
@@ -75,7 +76,51 @@ function run(file, expectedEncoding) {
   }
 }
 
+// ---------- 邊界反例（Codex 複審 01:42 實際重現的錯誤，修正後固定成測試） ----------
+function edgeCases() {
+  console.log('\n=== 邊界反例 ===');
+  const H = ERP.parse.HEADER.join(',');
+  // 產生一列：只填必要欄位
+  const row = (o) => [o.date, o.no || '0001', o.code || 'K1', o.name === undefined ? '測試公司' : o.name, o.ubn || '11111112', '', '', '', '', '',
+    'P1', '品', o.qty, '個', o.price, o.cost, o.amt, o.due || '', o.paid || '', o.note || ''].join(',');
+  const run1 = (lines, base) => {
+    const p = ERP.parse.parseFile([H].concat(lines).join('\n'), 'UTF-8');
+    if (!p.ok) return { p };
+    const b = base ? new Date(base + 'T00:00:00Z') : CONFIG.defaultBaseDate(p.latestDate);
+    return { p, R: ERP.calc.compute(p.records, b, CONFIG) };
+  };
+  // ① 剛好掉 5 點：60% → 55%
+  let x = run1([row({ date: '2026/09/01', qty: 1, price: 20, cost: 8, amt: 20 }), row({ date: '2026/10/01', qty: 1, price: 20, cost: 9, amt: 20 })]);
+  expect('① 剛好掉 5 點判優先查核', [x.R.customers[0].drop, x.R.customers[0].tier], [5, 'red']);
+  // ② 成本不可逐列捨入：0.335×2 = 0.67
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.335, amt: 1 }), row({ date: '2026/10/02', qty: 1, price: 1, cost: 0.335, amt: 1 })]);
+  expect('② 成本逐列不捨入（毛利率 66.5%）', x.R.customers[0].curMargin, 66.5);
+  // ③ 負收入：收入 −100、成本 −75 → 毛利 −25 是虧損；收入 −100、成本 −120 → 毛利 +20 不是虧損
+  x = run1([row({ date: '2026/10/01', qty: -10, price: 10, cost: 7.5, amt: -100 })]);
+  expect('③a 負收入且毛利為負 → 優先查核', x.R.customers[0].tier, 'red');
+  x = run1([row({ date: '2026/09/01', qty: 10, price: 10, cost: 12, amt: 100, code: 'K9', ubn: '22222223' }), row({ date: '2026/10/01', qty: -10, price: 10, cost: 12, amt: -100 })]);
+  expect('③b 負收入但毛利為正 → 不判虧損', x.R.customers.find((c) => c.ubn === '11111112').reason.startsWith('本月虧損'), false);
+  // ④ 引號沒結束 → 整份拒收，不吞列
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, note: '"沒結束的備註' }), row({ date: '2026/10/02', qty: 1, price: 1, cost: 0.5, amt: 1 })]);
+  expect('④ 引號沒結束 → 拒收', x.p.ok, false);
+  // ⑤ 最晚日期在待處理列 → 預設基準日仍取該月月底
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 }), row({ date: '2026/11/15', qty: 1, price: 1, cost: 0.5, amt: 1, ubn: ' ' })]);
+  expect('⑤ 待處理列的日期也算進預設基準日', x.R.base.toISOString().slice(0, 10), '2026-11-30');
+  // ⑥ 名稱空白不壓過有效名稱；全部空白顯示統編末三碼
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, name: '' }), row({ date: '2026/10/02', qty: 1, price: 1, cost: 0.5, amt: 1, name: '' }), row({ date: '2026/10/03', qty: 1, price: 1, cost: 0.5, amt: 1, name: '測試有名公司' })]);
+  expect('⑥a 名稱空白不壓過有效名稱', x.R.customers[0].name, '測試有名公司');
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, name: '' })]);
+  expect('⑥b 全部空白 → 統編末三碼', x.R.customers[0].name, '（未命名，統編末三碼 112）');
+  // 其他：__proto__ 統編不崩潰；1,2,3 不是數字；全形斜線日期；西元 4 碼年
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, ubn: '__proto__' })]);
+  expect('統編 __proto__ 不崩潰', x.R.customers.length, 1);
+  expect('千分位格式錯誤（1,2,3）不當數字', Number.isNaN(ERP.parse.parseNum('1,2,3')), true);
+  expect('全形斜線日期', ERP.parse.parseDate('１１５／１０／１').toISOString().slice(0, 10), '2026-10-01');
+  expect('本月無交易仍列出本月欄位', run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })], '2026-11-30').R.monthKeys, ['2026-10', '2026-11']);
+}
+
 run(process.argv[2] || path.join(ROOT, 'data', '虛構_ERP訂單明細_2026-08至10.csv'), 'UTF-8');
+edgeCases();
 if (!process.argv[2]) run(path.join(ROOT, 'data', '虛構_ERP訂單明細_2026-08至10_Big5.csv'), 'Big5');
 console.log(fails ? `\n共 ${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);
