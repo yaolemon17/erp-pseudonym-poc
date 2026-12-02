@@ -1,0 +1,168 @@
+"""獨立驗算：用 Python（與網頁的 JavaScript 不同實作）照題目口徑重算假資料的標準答案。
+
+用法：python tools/verify_answers.py [CSV 路徑] [基準日 YYYY-MM-DD]
+只用標準函式庫；金額用 Decimal 避免浮點誤差。
+"""
+import csv
+import re
+import sys
+from collections import defaultdict
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+CSV_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent.parent / "data" / "虛構_ERP訂單明細_2026-08至10.csv"
+FULL = str.maketrans("０１２３４５６７８９－．，", "0123456789-.,")
+
+
+def num(s):
+    s = (s or "").strip().translate(FULL).replace(",", "")
+    if s == "":
+        return None
+    try:
+        return Decimal(s)
+    except InvalidOperation:
+        return "BAD"
+
+
+def parse_date(s):
+    s = (s or "").strip().translate(FULL)
+    m = re.fullmatch(r"(\d{2,4})[/\-.](\d{1,2})[/\-.](\d{1,2})", s)
+    if not m:
+        return None
+    y, mo, d = (int(x) for x in m.groups())
+    if y < 1911:
+        y += 1911  # 民國
+    try:
+        return date(y, mo, d)
+    except ValueError:
+        return None
+
+
+def ubn_may_be_valid(u):
+    if not re.fullmatch(r"\d{8}", u):
+        return False
+    w = [1, 2, 1, 2, 1, 2, 4, 1]
+    z = sum(sum(divmod(int(c) * k, 10)) for c, k in zip(u, w))
+    cands = [z] + ([z - 9, z - 10] if u[6] == "7" else [])
+    return any(v % 5 == 0 for v in cands)
+
+
+with CSV_PATH.open(encoding="utf-8-sig", newline="") as f:
+    rows = list(csv.DictReader(f))
+
+dates = [parse_date(r["單據日期"]) for r in rows]
+latest = max(x for x in dates if x)
+nxt = date(latest.year + (latest.month == 12), latest.month % 12 + 1, 1)
+base = date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else nxt - timedelta(days=1)
+
+pending, notes, valid = [], [], []
+for i, r in enumerate(rows, start=2):  # 第 1 列是欄名
+    dt, qty, price, cost, amt = parse_date(r["單據日期"]), num(r["數量"]), num(r["單價"]), num(r["單位成本"]), num(r["未稅金額"])
+    ubn = r["統一編號"].strip()
+    why = None
+    if not ubn:
+        why = "統編空白"
+    elif dt is None:
+        why = "單據日期空白或無法辨識"
+    elif qty in (None, "BAD"):
+        why = "數量空白或無法辨識"
+    elif cost in (None, "BAD"):
+        why = "單位成本空白"
+    elif price is None and (amt is None or qty == 0):
+        why = "數量為零或金額空白，無法回推單價"
+    if why:
+        pending.append((i, r["客戶代號"], why))
+        continue
+    if dt > base:
+        notes.append((i, "單據日期晚於基準日，不納入"))
+        continue
+    if price is None:
+        price = amt / qty
+        notes.append((i, f"單價回推 {price}"))
+    if amt is None:
+        amt = qty * price
+        notes.append((i, "未稅金額補算"))
+    elif amt != qty * price:
+        notes.append((i, f"未稅金額 {amt} ≠ 數量×單價 {qty * price}"))
+    valid.append(dict(row=i, ubn=ubn, name=r["客戶名稱"].strip(), code=r["客戶代號"], ym=(dt.year, dt.month),
+                      qty=qty, price=price, cost=cost, rev=amt, cst=qty * cost,
+                      due=parse_date(r["帳款到期日"]), paid=parse_date(r["收款日期"]), orderno=r["訂單單號"]))
+
+# 客戶（依統編歸戶）×月
+agg = defaultdict(lambda: defaultdict(lambda: [Decimal(0), Decimal(0)]))
+names = defaultdict(set)
+for v in valid:
+    a = agg[v["ubn"]][v["ym"]]
+    a[0] += v["rev"]
+    a[1] += v["cst"]
+    names[v["ubn"]].add(v["name"])
+
+
+def gm(rev, cst):
+    return None if rev == 0 else (rev - cst) / rev * 100
+
+
+def tier(months):
+    ms = sorted(months)
+    cur = months[ms[-1]]
+    g = gm(*cur)
+    if g is None:
+        return "待確認（收入為零）", g, None
+    prev = months[ms[-2]] if len(ms) > 1 else None
+    pg = gm(*prev) if prev else None
+    drop = (pg - g) if pg is not None else None
+    if g < 0 or (drop is not None and drop >= 5):
+        return "優先查核", g, drop
+    if (drop is not None and 2 <= drop < 5) or (0 <= g < 10):
+        return "留意", g, drop
+    if prev is None:
+        return "待確認（無前月）", g, drop
+    return "未觸發警示", g, drop
+
+
+print(f"檔案：{CSV_PATH.name}")
+print(f"總列數 {len(rows)}；客戶代號 {len({r['客戶代號'] for r in rows})}；統編（非空）{len({r['統一編號'].strip() for r in rows if r['統一編號'].strip()})}")
+print(f"基準日 {base}；有效 {len(valid)} 筆；待處理 {len(pending)} 筆")
+bad_ubn = sorted({r["統一編號"] for r in rows if r["統一編號"].strip() and ubn_may_be_valid(r["統一編號"].strip())})
+print(f"統編可能合法者（應為 0）：{len(bad_ubn)} {bad_ubn}")
+print(f"統編以 0 開頭者：{len({r['統一編號'] for r in rows if r['統一編號'].startswith('0')})} 個")
+print("\n[待處理]")
+for p in pending:
+    print("  第", p[0], "列", p[1], p[2])
+
+print("\n[毛利分級，非『未觸發警示』者]")
+for ubn, months in agg.items():
+    t, g, drop = tier(months)
+    if t != "未觸發警示":
+        series = " → ".join(f"{m[1]}月 {('不適用' if gm(*months[m]) is None else f'{gm(*months[m]):.2f}%')}" for m in sorted(months))
+        print(f"  {t:<10} {'/'.join(sorted(names[ubn]))!r:<34} {series}" + (f"  掉 {drop:.2f} 點" if drop is not None else ""))
+
+print("\n[逾期帳款]（正數、到期日早於基準日、無收款或收款晚於基準日）")
+total = Decimal(0)
+for v in valid:
+    if v["rev"] > 0 and v["due"] and v["due"] < base and (v["paid"] is None or v["paid"] > base):
+        days = (base - v["due"]).days
+        total += v["rev"]
+        print(f"  第{v['row']}列 {v['name']} 金額 {v['rev']} 到期 {v['due']} 逾期 {days} 天")
+print(f"  合計 {total}")
+print("\n[應收待處理]（未收款但到期日空白）")
+for v in valid:
+    if v["rev"] > 0 and v["due"] is None and (v["paid"] is None or v["paid"] > base):
+        print(f"  第{v['row']}列 {v['name']} 金額 {v['rev']}")
+
+print("\n[低於成本訂單]")
+for v in valid:
+    if v["qty"] > 0 and v["price"] < v["cost"]:
+        print(f"  第{v['row']}列 {v['name']} 數量 {v['qty']} 單價 {v['price']} 成本 {v['cost']} 虧損 {(v['cost'] - v['price']) * v['qty']}")
+
+print("\n[同統編多個客戶代號]")
+codes = defaultdict(set)
+for v in valid:
+    codes[v["ubn"]].add(v["code"])
+for u, cs in codes.items():
+    if len(cs) > 1:
+        print(f"  {sorted(cs)} {sorted(names[u])}")
+print(f"\n[提示] {len(notes)} 則（回推、補算、金額不符、晚於基準日）")
+for n in notes:
+    print("  第", n[0], "列", n[1])
