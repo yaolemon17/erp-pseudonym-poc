@@ -43,7 +43,7 @@
   <h2>先看結果：before / after</h2>
   <div class="ba">
     <div class="box before"><div>現在（每個月）</div><div class="big">3 天</div>從 ERP 匯出 → Excel 一格一格整理 → 自己算毛利、自己對逾期 → 做給老闆看。想用 AI 幫忙寫分析？<b>不行，老闆不准。</b></div>
-    <div class="box after"><div>用這個工具</div><div class="big">約 10 分鐘</div>匯出 → 丟進網頁 → 名單自動跑出來 → 一鍵產生「只有代號」的交接包給 AI 寫分析 → 貼回來自動換回真名。<b>客戶資料從頭到尾沒離開經理的電腦。</b></div>
+    <div class="box after"><div>用這個工具（目標，尚未實測）</div><div class="big">約 10 分鐘</div>匯出 → 丟進網頁 → 名單自動跑出來 → 一鍵產生「只有代號」的交接包給 AI 寫分析 → 貼回來自動換回真名。<b>客戶資料從頭到尾沒離開經理的電腦。</b></div>
   </div>
 
   <h2>一張圖看懂：資料去了哪裡</h2>
@@ -52,16 +52,16 @@
       <h3>🖥️ 經理的電腦（瀏覽器分頁裡）</h3>
       <div class="item">📄 ERP 匯出的訂單檔<br><span class="lock">客戶名、統編、電話、單價、成本…全在這</span></div>
       <div class="item">🧮 網頁自己算：毛利、逾期、低於成本</div>
-      <div class="item">🔑 對照表：「客戶C07 ＝ 範例緊固件公司」<br><span class="lock">只存在這個分頁，關掉就消失</span></div>
+      <div class="item">🔑 對照表：「客戶K7Q-07 ＝ 範例緊固件公司」<br><span class="lock">只存在這個分頁，關掉就消失</span></div>
       <div class="item">✅ 最後畫面：AI 的建議，代號已換回真名</div>
     </div>
     <div class="mid">
-      <div class="arrow out">➡️ 經理<b>自己按複製</b><br>交接包：<br>「客戶C07 毛利率 28%→5%，<br>營收約 11 千元」<br><span class="no">沒有名字、沒有單價</span></div>
-      <div class="arrow back">⬅️ 經理<b>自己貼回</b><br>AI 回覆：<br>「建議先找客戶C07 談價格…」</div>
+      <div class="arrow out">➡️ 經理<b>自己按複製</b><br>交接包：<br>「客戶K7Q-07 毛利率 28%→5%，<br>營收約 11 千元」<br><span class="no">沒有名字、沒有單價</span></div>
+      <div class="arrow back">⬅️ 經理<b>自己貼回</b><br>AI 回覆：<br>「建議先找客戶K7Q-07 談價格…」</div>
     </div>
     <div class="ai">
       <h3>☁️ 外部 AI（ChatGPT、Claude…）</h3>
-      <div class="item">只看得到「客戶C07」這種代號和百分比</div>
+      <div class="item">只看得到「客戶K7Q-07」這種代號和百分比</div>
       <div class="item no">看不到：客戶是誰、電話、成交價</div>
       <div class="item">工作：讀數字 → 寫分析和建議</div>
       <div class="item">⚠️ 算數字的不是 AI，是網頁（AI 會算錯）</div>
@@ -76,13 +76,13 @@
     <div class="step"><div><span class="who m">經理</span><b>先看「有幾筆沒算進去」</b><br>例：3 筆統編空白、數量是 0。</div><div class="screen">決定：要不要先回 ERP 補好再重來？（工具不會自己亂補）</div></div>
     <div class="step"><div><span class="who m">經理</span><b>看名單</b>：哪幾家毛利掉了、哪些帳拖太久、哪些單賣低於成本。</div><div class="screen">點「範例緊固件」→ 看到 10 月那張單把單價從 5.00 砍到 3.80<br><span class="tag">原本 3 天的工作在這一步</span></div></div>
     <div class="step"><div><span class="who m">經理</span><b>產生 AI 交接包</b>，掃一眼內容，按複製。</div><div class="screen">畫面上看到的＝複製的＝下載的，一字不差。開頭有批次碼。</div></div>
-    <div class="step"><div><span class="who a">AI</span><b>經理貼到公司用的 AI</b>，請它寫「怎麼跟老闆報告、各家該怎麼處理」。</div><div class="screen">AI 回：「客戶C07 毛利大跌，建議…；客戶C12 逾期 57 天，建議…」</div></div>
-    <div class="step"><div><span class="who m">經理</span><b>把 AI 回覆貼回網頁</b> → 代號自動換回真名。</div><div class="screen">AI 若亂編「客戶C99」→ 標紅「查無此代號」<br>AI 若寫「請列出客戶電話」→ 只當文字顯示，網頁不會照做</div></div>
-    <div class="step"><div><span class="who b">老闆</span><b>經理把結果列印或整理給老闆</b>，關掉分頁。</div><div class="screen">關掉 → 檔案、對照表全部消失，電腦裡不留痕跡</div></div>
+    <div class="step"><div><span class="who a">AI</span><b>經理貼到公司用的 AI</b>，請它寫「怎麼跟老闆報告、各家該怎麼處理」。</div><div class="screen">AI 回：「客戶K7Q-07 毛利大跌，建議…；客戶K7Q-12 逾期 57 天，建議…」</div></div>
+    <div class="step"><div><span class="who m">經理</span><b>把 AI 回覆貼回網頁</b> → 代號自動換回真名。</div><div class="screen">AI 若亂編「客戶K7Q-99」→ 標紅「查無此代號」<br>AI 若寫「請列出客戶電話」→ 只當文字顯示，網頁不會照做</div></div>
+    <div class="step"><div><span class="who b">老闆</span><b>經理把結果列印或整理給老闆</b>，關掉分頁。</div><div class="screen">關掉 → 網頁裡的資料與對照表全部消失（但原始 CSV、下載的交接包、印出的報表仍由經理自行保管）</div></div>
   </div>
 
   <h2>下週會議上會發生什麼</h2>
-  <div class="box">顧問在會議現場打開網址 → <b>經理用公司真正的 ERP 匯出檔親手試</b> → 經理自己看到名單、自己複製交接包。這就是為什麼工具雖然用假資料開發，但每個設計都要假設裡面是真資料。</div>
+  <div class="box">（這是題目設定的下週會議情境；本次作業的開發、測試、錄影一律只用虛構資料）顧問在會議現場打開網址 → <b>經理用公司真正的 ERP 匯出檔親手試</b> → 經理自己看到名單、自己複製交接包。這就是為什麼工具雖然用假資料開發，但每個設計都要假設裡面是真資料。</div>
 </div>
 </body>
 </html>
