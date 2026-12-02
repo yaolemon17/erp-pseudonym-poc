@@ -59,12 +59,18 @@
     var dec = P.decode(buffer);
     var parsed = P.parseFile(dec.text, dec.encoding);
     if (!parsed.ok) { err.textContent = parsed.error; err.hidden = false; $('report').hidden = true; return; }
-    if (!parsed.records.length) { err.textContent = '檔案裡沒有任何可計算的資料列。'; err.hidden = false; $('report').hidden = true; return; }
+    if (!parsed.records.length) {
+      // 全部都是待處理時，仍要讓經理看到「哪一行、缺什麼」
+      err.textContent = '檔案裡沒有任何可計算的資料列。以下 ' + parsed.pending.length + ' 筆需要回 ERP 補正：';
+      err.appendChild(table([{ h: 'CSV 行號', num: 1 }, { h: '客戶代號' }, { h: '原因' }],
+        parsed.pending.map(function (p) { return [p.line, p.code, p.reason]; })));
+      err.hidden = false; $('report').hidden = true; return;
+    }
     state.parsed = parsed;
     $('fileInfo').textContent = '已載入：' + filename + '（' + dec.encoding + (dec.encoding === 'Big5' ? '，已自動辨識' : '') + '，共 ' + parsed.totalLines + ' 列）';
     var base = C.defaultBaseDate(parsed.latestDate);
     $('baseDate').value = iso(base);
-    $('baseNote').textContent = '預設＝最晚單據日期所在月的最後一天，可修改，改完立即重算。';
+    $('baseNote').textContent = '預設＝' + C.defaultBaseDateText + '（最晚單據日期 ' + iso(parsed.latestDate) + '）；可修改，改完立即重算。';
     $('report').hidden = false;
     recompute();
   }
@@ -92,7 +98,7 @@
     clear($('trust')).appendChild(document.createTextNode(
       '檔案共 ' + pz.totalLines + ' 列：已納入 ' + R.included + ' 筆；待處理 ' + pz.pending.length + ' 筆（未納入任何數字）' +
       (R.excludedAfterBase ? '；單據日期晚於基準日、不納入 ' + R.excludedAfterBase + ' 筆' : '') +
-      '；需核對的提示 ' + R.flagged.length + ' 則。'));
+      '；需核對的提示 ' + R.flagged.length + ' 則。最晚單據日期 ' + iso(pz.latestDate) + '。'));
 
     // 摘要卡
     var reds = R.customers.filter(function (c) { return c.tier === 'red'; });
@@ -174,7 +180,10 @@
     });
     var list = R.customers.filter(function (c) { return state.filter === 'all' || c.tier === state.filter; });
     var cols = [{ h: '分級' }, { h: '客戶' }].concat(R.monthKeys.map(function (k) { return { h: k, num: 1 }; }), [{ h: '本月 vs 上月', num: 1 }, { h: '原因' }]);
-    clear($('monthlyTable')).appendChild(table(cols, list.map(function (c) {
+    var box = clear($('monthlyTable'));
+    // 目前顯示範圍（列印時篩選鈕會隱藏，靠這行讓紙本看得出是不是只印了部分客戶）
+    box.appendChild(el('p', 'small muted', '目前顯示：' + (state.filter === 'all' ? '全部' : TIER[state.filter]) + ' ' + list.length + ' 家（全部共 ' + R.customers.length + ' 家）'));
+    box.appendChild(table(cols, list.map(function (c) {
       var name = c.name + (c.codes.length > 1 ? '（' + c.codes.join('、') + ' 合併）' : '');
       return [tierTag(c.tier), name].concat(c.series.map(function (s) { return pct(s.margin); }), [change(c), c.reason]);
     }), function (row, i, ncol) {
@@ -203,21 +212,25 @@
     $('copyMsg').textContent = ''; clear($('restoreOut')); $('restoreMsg').textContent = '';
   }
   $('buildBtn').addEventListener('click', function () {
+    resetHandoff(); // 換新批次：舊的交接包與舊的還原結果一律清掉
     try { state.handoff = H.build(state.result, C); }
-    catch (e) { $('copyMsg').textContent = e.message; return; }
+    catch (e) { state.handoff = null; $('copyMsg').textContent = e.message; return; }
     $('handoffText').textContent = state.handoff.text; // 顯示、複製、下載都用同一個字串
     $('copyBtn').disabled = false; $('dlBtn').disabled = false;
     $('copyMsg').textContent = '批次碼 ' + state.handoff.batch + '；共 ' + state.handoff.map.size + ' 個代號。';
   });
   $('copyBtn').addEventListener('click', function () {
     var text = state.handoff.text;
-    navigator.clipboard.writeText(text).then(function () {
-      $('copyMsg').textContent = '已複製（' + text.length + ' 字）。';
-    }, function () {
+    function fallback() { // 不能自動複製時：選取畫面上同一段文字，請使用者按 Ctrl+C
       var range = document.createRange(); range.selectNodeContents($('handoffText'));
       var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
       $('copyMsg').textContent = '瀏覽器不允許自動複製，已幫你選取全文，請按 Ctrl+C。';
-    });
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () {
+        $('copyMsg').textContent = '已複製（' + text.length + ' 字），內容與畫面一字不差。';
+      }, fallback);
+    } catch (e) { fallback(); }
   });
   $('dlBtn').addEventListener('click', function () {
     var blob = new Blob([state.handoff.text], { type: 'text/plain;charset=utf-8' });

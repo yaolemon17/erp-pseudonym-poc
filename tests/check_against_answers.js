@@ -117,6 +117,33 @@ function edgeCases() {
   expect('千分位格式錯誤（1,2,3）不當數字', Number.isNaN(ERP.parse.parseNum('1,2,3')), true);
   expect('全形斜線日期', ERP.parse.parseDate('１１５／１０／１').toISOString().slice(0, 10), '2026-10-01');
   expect('本月無交易仍列出本月欄位', run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })], '2026-11-30').R.monthKeys, ['2026-10', '2026-11']);
+
+  // ---------- 第二輪 Codex 複審（01:52）重現的問題 ----------
+  // ⑦ 欄數錯誤的列，日期也要算進預設基準日
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 }), '2026/11/15,只有,幾欄']);
+  expect('⑦ 欄數錯誤列的日期也算進預設基準日', x.R.base.toISOString().slice(0, 10), '2026-11-30');
+  // ⑧ 代號後面緊接英文字不得還原；連字號旁有空白、全形連字號要能還原
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })]);
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  const H1 = ERP.handoff.build(x.R, CONFIG), c1 = [...H1.map.keys()][0], b = H1.batch;
+  const seg = (s) => ERP.handoff.restore(s, H1).filter((t) => t.type !== 'text').map((t) => t.type);
+  expect('⑧a 代號後接英文字不還原', seg(`${b}-01XYZ`), []);
+  expect('⑧b 連字號旁空白／全形連字號仍可還原', seg(`客戶${b} - 01、客戶${b}－01`), ['name', 'name']);
+  expect('⑧c 正確代號還原成真名', ERP.handoff.restore(c1, H1)[0].text, '測試公司');
+  // ⑨ 統編 __proto__ 也能正常產生交接包（不出現 [object Object]／NaN）
+  x = run1([row({ date: '2026/09/01', qty: 1, price: 1, cost: 0.5, amt: 1, ubn: '__proto__', due: '2026/09/10' })]);
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  const H2 = ERP.handoff.build(x.R, CONFIG);
+  expect('⑨ __proto__ 統編的交接包正常', /object Object|NaN/.test(H2.text), false);
+  // ⑩ 跨年月份保留年度
+  x = run1([row({ date: '2025/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 }), row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })]);
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  expect('⑩ 交接包月份保留年度', ERP.handoff.build(x.R, CONFIG).text.includes('2025-10｜2026-09｜2026-10') || ERP.handoff.build(x.R, CONFIG).text.includes('2025-10｜2026-10'), true);
+  // ⑪ 客戶名稱與固定說明文字重疊（例：管理部）不誤擋
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, name: '管理部' })]);
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  let ok11 = true; try { ERP.handoff.build(x.R, CONFIG); } catch (e) { ok11 = false; }
+  expect('⑪ 名稱撞到說明文字不誤擋', ok11, true);
 }
 
 run(process.argv[2] || path.join(ROOT, 'data', '虛構_ERP訂單明細_2026-08至10.csv'), 'UTF-8');

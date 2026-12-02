@@ -12,17 +12,18 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 CSV_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent.parent / "data" / "虛構_ERP訂單明細_2026-08至10.csv"
-FULL = str.maketrans("０１２３４５６７８９－．，", "0123456789-.,")
+FULL = str.maketrans("０１２３４５６７８９－．，／", "0123456789-.,/")
 
 
 def num(s):
-    s = (s or "").strip().translate(FULL).replace(",", "")
+    s = (s or "").strip().translate(FULL)
     if s == "":
         return None
-    try:
-        return Decimal(s)
-    except InvalidOperation:
+    if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):  # 只接受正確的千分位格式
+        s = s.replace(",", "")
+    if not re.fullmatch(r"-?\d+(\.\d+)?", s):
         return "BAD"
+    return Decimal(s)
 
 
 def parse_date(s):
@@ -31,8 +32,8 @@ def parse_date(s):
     if not m:
         return None
     y, mo, d = (int(x) for x in m.groups())
-    if y < 1911:
-        y += 1911  # 民國
+    if len(m.group(1)) <= 3:
+        y += 1911  # 2～3 碼年＝民國；4 碼年＝西元
     try:
         return date(y, mo, d)
     except ValueError:

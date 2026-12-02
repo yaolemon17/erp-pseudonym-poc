@@ -77,6 +77,9 @@
     var records = [], pending = [], latest = null;
     for (var i = 1; i < rows.length; i++) {
       var r = rows[i], line = r.line; // CSV 實體行號（含欄名那一行）
+      // 預設基準日看「每一列看得懂的單據日期」，不論這列之後能不能計算（欄數錯、缺欄位都算）
+      var d0 = parseDate(r[0] || '');
+      if (d0 && (!latest || d0 > latest)) latest = d0;
       if (r.length !== 20) { pending.push({ line: line, code: r[2] || '', reason: '欄數不是 20 欄（' + r.length + ' 欄）' }); continue; }
       var t = r.map(function (v) { return v.trim(); });
       var rec = {
@@ -84,8 +87,6 @@
         product: t[10], qty: parseNum(t[12]), price: parseNum(t[14]), cost: parseNum(t[15]), amount: parseNum(t[16]),
         due: parseDate(t[17]), paid: parseDate(t[18]), flags: [],
       };
-      // 預設基準日看「所有看得懂的單據日期」，包含之後被列為待處理的列
-      if (rec.date && (!latest || rec.date > latest)) latest = rec.date;
       var why = null;
       if (!rec.ubn) why = '統編空白';
       else if (!rec.date) why = '單據日期空白或看不懂';

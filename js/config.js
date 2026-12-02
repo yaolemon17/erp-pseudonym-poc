@@ -8,6 +8,8 @@
     defaultBaseDate: function (latest) {
       return new Date(Date.UTC(latest.getUTCFullYear(), latest.getUTCMonth() + 1, 0));
     },
+    // 畫面上顯示的規則說明：改了上面的規則，這行也一起改
+    defaultBaseDateText: '最晚單據日期所在月的最後一天',
 
     // 毛利分級門檻（單位：百分點／百分比）
     tier: {
