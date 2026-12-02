@@ -1,0 +1,244 @@
+// 畫面：所有資料一律用 textContent／createTextNode 放進畫面，不使用 innerHTML，避免任何內容被當成程式。
+(function () {
+  'use strict';
+  var C = window.CONFIG, P = ERP.parse, K = ERP.calc, H = ERP.handoff, G = ERP.charts;
+  var state = { parsed: null, result: null, handoff: null, filter: 'all' };
+  var TIER = { red: '優先查核', yellow: '留意', grey: '待確認', none: '未觸發警示' };
+  var COLOR = { red: '#c9302c', yellow: '#e0a800', grey: '#9e9e9e', none: '#5f7a8f' };
+
+  // ---------- 小工具 ----------
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function money(x) { return Math.round(x).toLocaleString('en-US'); }
+  function pct(v) { return v === null ? '不適用' : v.toFixed(2) + '%'; }
+  function iso(d) { return d ? d.toISOString().slice(0, 10) : ''; }
+  // cols: [{h, num}]；rows: 陣列，每格可為字串或 DOM 節點
+  function table(cols, rows, onRow) {
+    var t = el('table'), tr = el('tr');
+    cols.forEach(function (c) { tr.appendChild(el('th', c.num ? 'num' : '', c.h)); });
+    t.appendChild(el('thead')).appendChild(tr);
+    var tb = t.appendChild(el('tbody'));
+    if (!rows.length) { var e = el('tr'); var td = el('td', 'muted', '（無）'); td.colSpan = cols.length; e.appendChild(td); tb.appendChild(e); }
+    rows.forEach(function (r, i) {
+      var row = el('tr', onRow ? 'click' : '');
+      r.forEach(function (v, j) {
+        var td = el('td', cols[j].num ? 'num' : '');
+        if (v instanceof Node) td.appendChild(v); else td.textContent = v === null || v === undefined ? '' : String(v);
+        row.appendChild(td);
+      });
+      if (onRow) row.addEventListener('click', function () { onRow(row, i, cols.length); });
+      tb.appendChild(row);
+    });
+    return t;
+  }
+  function tierTag(t) { return el('span', 'tier ' + t, TIER[t]); }
+  function change(c) {
+    if (c.drop === null) return '—';
+    return el('span', c.drop > 0 ? 'down' : c.drop < 0 ? 'up' : '', (c.drop > 0 ? '↓' : c.drop < 0 ? '↑' : '') + Math.abs(c.drop).toFixed(2) + ' 點');
+  }
+
+  // ---------- 讀檔 ----------
+  $('file').addEventListener('change', function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { load(reader.result, f.name); };
+    reader.readAsArrayBuffer(f);
+  });
+
+  function load(buffer, filename) {
+    var err = $('error');
+    err.hidden = true;
+    state.handoff = null; resetHandoff();
+    var dec = P.decode(buffer);
+    var parsed = P.parseFile(dec.text, dec.encoding);
+    if (!parsed.ok) { err.textContent = parsed.error; err.hidden = false; $('report').hidden = true; return; }
+    if (!parsed.records.length) { err.textContent = '檔案裡沒有任何可計算的資料列。'; err.hidden = false; $('report').hidden = true; return; }
+    state.parsed = parsed;
+    $('fileInfo').textContent = '已載入：' + filename + '（' + dec.encoding + (dec.encoding === 'Big5' ? '，已自動辨識' : '') + '，共 ' + parsed.totalLines + ' 列）';
+    var base = C.defaultBaseDate(K.latestDate(parsed.records));
+    $('baseDate').value = iso(base);
+    $('baseNote').textContent = '預設＝最晚單據日期所在月的最後一天，可修改，改完立即重算。';
+    $('report').hidden = false;
+    recompute();
+  }
+
+  $('baseDate').addEventListener('change', function () {
+    if (!$('baseDate').value) return;
+    state.handoff = null; resetHandoff();
+    recompute();
+  });
+
+  function recompute() {
+    var p = $('baseDate').value.split('-').map(Number);
+    var base = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    var R = K.compute(state.parsed.records, base, C);
+    R.pendingCount = state.parsed.pending.length;
+    R.sourceRecords = state.parsed.records;
+    state.result = R;
+    render();
+  }
+
+  // ---------- 畫面 ----------
+  function render() {
+    var R = state.result, pz = state.parsed;
+    $('basePrint').textContent = iso(R.base);
+    clear($('trust')).appendChild(document.createTextNode(
+      '檔案共 ' + pz.totalLines + ' 列：已納入 ' + R.included + ' 筆；待處理 ' + pz.pending.length + ' 筆（未納入任何數字）' +
+      (R.excludedAfterBase ? '；單據日期晚於基準日、不納入 ' + R.excludedAfterBase + ' 筆' : '') +
+      '；需核對的提示 ' + R.flagged.length + ' 則。'));
+
+    // 摘要卡
+    var reds = R.customers.filter(function (c) { return c.tier === 'red'; });
+    var odSum = R.overdue.reduce(function (a, o) { return a + o.rec.amount; }, 0);
+    var lossSum = R.belowCost.reduce(function (a, b) { return a + b.loss; }, 0);
+    var cards = clear($('cards'));
+    [[reds.length + ' 家', '毛利異常（優先查核）', 'secAlert', '#c9302c'],
+     [money(odSum) + ' 元', '逾期帳款（' + R.overdue.length + ' 筆' + (R.overdue.length ? '，最久 ' + R.overdue[0].days + ' 天' : '') + '）', 'secOverdue'],
+     [R.belowCost.length + ' 筆', '低於成本出貨（虧損 ' + money(lossSum) + ' 元）', 'secBelow'],
+     [pct(R.total.margin), R.curKey + ' 整體毛利率（上月 ' + pct(R.total.prevMargin) + '）', 'secMonthly']].forEach(function (c) {
+      var d = el('div', 'card'); var n = el('div', 'n', c[0]); if (c[3]) n.style.color = c[3];
+      d.appendChild(n); d.appendChild(el('div', 't', c[1]));
+      d.addEventListener('click', function () { $(c[2]).scrollIntoView({ behavior: 'smooth' }); });
+      cards.appendChild(d);
+    });
+
+    // 圖一：毛利率變化
+    $('topN').textContent = C.chartTopN;
+    var withDrop = R.customers.filter(function (c) { return c.drop !== null; })
+      .sort(function (a, b) { return b.drop - a.drop; }).slice(0, C.chartTopN);
+    clear($('chartDrop-chart')).appendChild(G.barChart(withDrop.map(function (c) {
+      return { label: c.name, value: -c.drop, color: c.tier === 'red' ? COLOR.red : c.drop > 0 ? '#e8a33d' : '#4caf50' };
+    })));
+    clear($('chartDrop-table')).appendChild(table([{ h: '客戶' }, { h: '上月' , num: 1 }, { h: '本月', num: 1 }, { h: '變化', num: 1 }],
+      withDrop.map(function (c) { return [c.name, pct(c.prevMargin), pct(c.curMargin), change(c)]; })));
+
+    // 圖二：未收帳款組成
+    var b = R.arBuckets, parts = [
+      { label: '尚未到期', value: b.notDue, color: '#7a8a99' }, { label: '逾期 1–30 天', value: b.d30, color: '#e8a33d' },
+      { label: '逾期 31–60 天', value: b.d60, color: '#c9302c' }, { label: '逾期 61–90 天', value: b.d90, color: '#8b1e1b' },
+      { label: '逾期 90 天以上', value: b.d90p, color: '#4a0d0b' }];
+    var arTotal = parts.reduce(function (a, p) { return a + p.value; }, 0);
+    clear($('chartAr-chart')).appendChild(G.donutChart(parts, money(arTotal) + ' 元'));
+    clear($('chartAr-table')).appendChild(table([{ h: '狀態' }, { h: '金額（元）', num: 1 }], parts.map(function (p) { return [p.label, money(p.value)]; })));
+
+    // 毛利異常客戶（優先查核＋留意）
+    var T = C.tier;
+    $('tierRule').textContent = '判定順序：本月收入為零＝待確認（毛利率不適用）→ 本月虧損或比上月掉 ≥' + T.dropAlert + ' 點＝優先查核 → 掉 ' + T.dropWatch + '～' + T.dropAlert + ' 點或本月毛利率 <' + T.lowMargin + '%＝留意 → 上月無交易＝待確認 → 其餘＝未觸發警示。門檻在 js/config.js。';
+    var alerts = R.customers.filter(function (c) { return c.tier === 'red' || c.tier === 'yellow'; });
+    clear($('alertTable')).appendChild(table(
+      [{ h: '分級' }, { h: '客戶' }, { h: '上月毛利率', num: 1 }, { h: '本月毛利率', num: 1 }, { h: '變化', num: 1 }, { h: '本月營收（元）', num: 1 }, { h: '毛利金額較上月（元）', num: 1 }, { h: '原因' }],
+      alerts.map(function (c) { return [tierTag(c.tier), c.name, pct(c.prevMargin), pct(c.curMargin), change(c), money(c.curRev), money(c.profitChange), c.reason]; })));
+
+    renderMonthly();
+
+    // 逾期帳款
+    clear($('overdueTable')).appendChild(table(
+      [{ h: '客戶' }, { h: '訂單單號' }, { h: '單據日期' }, { h: '到期日' }, { h: '收款日期' }, { h: '金額（元）', num: 1 }, { h: '逾期天數', num: 1 }],
+      R.overdue.map(function (o) {
+        var c = R.customerByUbn[o.rec.ubn];
+        return [c.name, o.rec.orderNo, iso(o.rec.date), iso(o.rec.due), o.rec.paid ? iso(o.rec.paid) + '（晚於基準日）' : '未收', money(o.rec.amount), o.days];
+      })));
+    clear($('arPendingTable')).appendChild(table([{ h: '客戶' }, { h: '訂單單號' }, { h: '單據日期' }, { h: '金額（元）', num: 1 }],
+      R.arPending.map(function (r) { return [R.customerByUbn[r.ubn].name, r.orderNo, iso(r.date), money(r.amount)]; })));
+
+    // 低於成本
+    clear($('belowTable')).appendChild(table(
+      [{ h: '客戶' }, { h: '訂單單號' }, { h: '單據日期' }, { h: '品號' }, { h: '數量', num: 1 }, { h: '單價', num: 1 }, { h: '單位成本', num: 1 }, { h: '虧損（元）', num: 1 }],
+      R.belowCost.map(function (x) {
+        var r = x.rec;
+        return [R.customerByUbn[r.ubn].name, r.orderNo, iso(r.date), r.product, money(r.qty), r.price.toFixed(2) + (r.flags.length ? '（回推）' : ''), r.cost.toFixed(2), money(x.loss)];
+      })));
+
+    // 待處理與提示
+    clear($('pendingTable')).appendChild(table([{ h: '檔案列號', num: 1 }, { h: '客戶代號' }, { h: '原因' }],
+      pz.pending.map(function (p) { return [p.line, p.code, p.reason]; })));
+    clear($('flagTable')).appendChild(table([{ h: '檔案列號', num: 1 }, { h: '客戶代號' }, { h: '提示' }],
+      R.flagged.map(function (r) { return [r.line, r.code, r.flags.join('；')]; })));
+  }
+
+  function renderMonthly() {
+    var R = state.result;
+    var chips = clear($('chips'));
+    [['all', '全部'], ['red', '優先查核'], ['yellow', '留意'], ['grey', '待確認'], ['none', '未觸發警示']].forEach(function (k) {
+      var n = k[0] === 'all' ? R.customers.length : R.customers.filter(function (c) { return c.tier === k[0]; }).length;
+      var btn = el('button', state.filter === k[0] ? 'on' : '', k[1] + ' ' + n);
+      btn.addEventListener('click', function () { state.filter = k[0]; renderMonthly(); });
+      chips.appendChild(btn);
+    });
+    var list = R.customers.filter(function (c) { return state.filter === 'all' || c.tier === state.filter; });
+    var cols = [{ h: '分級' }, { h: '客戶' }].concat(R.monthKeys.map(function (k) { return { h: k, num: 1 }; }), [{ h: '本月 vs 上月', num: 1 }, { h: '原因' }]);
+    clear($('monthlyTable')).appendChild(table(cols, list.map(function (c) {
+      var name = c.name + (c.codes.length > 1 ? '（' + c.codes.join('、') + ' 合併）' : '');
+      return [tierTag(c.tier), name].concat(c.series.map(function (s) { return pct(s.margin); }), [change(c), c.reason]);
+    }), function (row, i, ncol) {
+      var nx = row.nextSibling;
+      if (nx && nx.className === 'detail') { nx.parentNode.removeChild(nx); return; }
+      var c = list[i], recs = state.parsed.records.filter(function (r) { return r.ubn === c.ubn && r.date <= R.base; });
+      var tr = el('tr', 'detail'), td = el('td'); td.colSpan = ncol;
+      td.appendChild(table([{ h: '單據日期' }, { h: '訂單單號' }, { h: '品號' }, { h: '數量', num: 1 }, { h: '單價', num: 1 }, { h: '單位成本', num: 1 }, { h: '未稅金額', num: 1 }, { h: '毛利率', num: 1 }],
+        recs.map(function (r) { return [iso(r.date), r.orderNo, r.product, money(r.qty), r.price.toFixed(2), r.cost.toFixed(2), money(r.amount), r.amount ? ((r.amount - r.qty * r.cost) / r.amount * 100).toFixed(1) + '%' : '不適用']; })));
+      tr.appendChild(td); row.parentNode.insertBefore(tr, row.nextSibling);
+    }));
+  }
+
+  // 圖／表切換
+  Array.prototype.forEach.call(document.querySelectorAll('.toggle'), function (tg) {
+    var bs = tg.querySelectorAll('button'), id = tg.getAttribute('data-target');
+    bs[0].addEventListener('click', function () { bs[0].className = 'on'; bs[1].className = ''; $(id + '-chart').hidden = false; $(id + '-table').hidden = true; });
+    bs[1].addEventListener('click', function () { bs[1].className = 'on'; bs[0].className = ''; $(id + '-chart').hidden = true; $(id + '-table').hidden = false; });
+  });
+
+  $('printBtn').addEventListener('click', function () { window.print(); });
+
+  // ---------- 交接包 ----------
+  function resetHandoff() {
+    $('handoffText').textContent = ''; $('copyBtn').disabled = true; $('dlBtn').disabled = true;
+    $('copyMsg').textContent = ''; clear($('restoreOut')); $('restoreMsg').textContent = '';
+  }
+  $('buildBtn').addEventListener('click', function () {
+    try { state.handoff = H.build(state.result, C); }
+    catch (e) { $('copyMsg').textContent = e.message; return; }
+    $('handoffText').textContent = state.handoff.text; // 顯示、複製、下載都用同一個字串
+    $('copyBtn').disabled = false; $('dlBtn').disabled = false;
+    $('copyMsg').textContent = '批次碼 ' + state.handoff.batch + '；共 ' + state.handoff.map.size + ' 個代號。';
+  });
+  $('copyBtn').addEventListener('click', function () {
+    var text = state.handoff.text;
+    navigator.clipboard.writeText(text).then(function () {
+      $('copyMsg').textContent = '已複製（' + text.length + ' 字）。';
+    }, function () {
+      var range = document.createRange(); range.selectNodeContents($('handoffText'));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      $('copyMsg').textContent = '瀏覽器不允許自動複製，已幫你選取全文，請按 Ctrl+C。';
+    });
+  });
+  $('dlBtn').addEventListener('click', function () {
+    var blob = new Blob([state.handoff.text], { type: 'text/plain;charset=utf-8' });
+    var a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'AI交接包_' + state.handoff.batch + '.txt';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // ---------- 貼回還原 ----------
+  $('restoreBtn').addEventListener('click', function () {
+    var out = clear($('restoreOut'));
+    if (!state.handoff) { $('restoreMsg').textContent = '請先產生交接包；還原只認這個分頁產生的批次碼。'; return; }
+    var segs = H.restore($('replyIn').value, state.handoff), n = { name: 0, unknown: 0, foreign: 0 };
+    segs.forEach(function (sg) {
+      if (sg.type === 'text') { out.appendChild(document.createTextNode(sg.text)); return; }
+      n[sg.type]++;
+      var span = el('span', 'tag ' + (sg.type === 'name' ? 'ok' : 'bad'),
+        sg.type === 'name' ? sg.text : sg.text + (sg.type === 'unknown' ? '（查無此代號）' : '（不是本批次代號）'));
+      span.title = sg.code;
+      out.appendChild(span);
+    });
+    $('restoreMsg').textContent = '已還原 ' + n.name + ' 處；查無此代號 ' + n.unknown + ' 處；非本批次代號 ' + n.foreign + ' 處。';
+  });
+})();

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 零外送：禁止任何對外連線、外部腳本、外部樣式與表單送出 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>月結檢查：毛利・帳款・低於成本</h1>
+  <p class="lead">在你自己的瀏覽器裡，把 ERP 訂單匯出檔變成「毛利掉了、帳拖太久、賣低於成本」三張名單，再產生只含代號的 AI 交接包——客戶資料不離開這台電腦。</p>
+</header>
+
+<main>
+  <section class="panel noprint" id="upload">
+    <h2>① 上傳 ERP 訂單明細（CSV）</h2>
+    <div class="row">
+      <label class="btn">選擇檔案<input type="file" id="file" accept=".csv,text/csv" hidden></label>
+      <span id="fileInfo" class="muted">尚未選擇檔案。檔案只在這個分頁處理，不會上傳；關掉分頁就消失。</span>
+    </div>
+    <p class="hint">請直接上傳 ERP 匯出的檔案，不要先用 Excel 打開再存檔（統編、電話開頭的 0 會被 Excel 吃掉）。範例檔：<code>data/虛構_ERP訂單明細_2026-08至10.csv</code>（全部虛構）。</p>
+    <div id="error" class="error" hidden></div>
+  </section>
+
+  <div id="report" hidden>
+    <section class="panel">
+      <div class="row between">
+        <div class="row">
+          <label for="baseDate"><b>結帳基準日</b></label>
+          <input type="date" id="baseDate" class="noprint">
+          <span id="basePrint" class="printonly"></span>
+          <span class="muted" id="baseNote"></span>
+        </div>
+        <button class="btn noprint" id="printBtn">列印給老闆</button>
+      </div>
+      <div id="trust" class="trust"></div>
+    </section>
+
+    <section class="cards" id="cards"></section>
+
+    <div class="two">
+      <section class="panel">
+        <h2>本月毛利率變化（前 <span id="topN"></span> 家） <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
+        <div id="chartDrop-chart"></div><div id="chartDrop-table" hidden></div>
+        <p class="muted small">往左＝比上月掉；紅色＝掉 ≥ 門檻或本月虧損。</p>
+      </section>
+      <section class="panel">
+        <h2>未收帳款組成（截至基準日） <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
+        <div id="chartAr-chart"></div><div id="chartAr-table" hidden></div>
+        <p class="muted small">只計未收的正數應收；到期日空白者另列在下方「應收待處理」。</p>
+      </section>
+    </div>
+
+    <section class="panel" id="secAlert">
+      <h2>毛利異常客戶</h2>
+      <p class="muted small" id="tierRule"></p>
+      <div id="alertTable"></div>
+    </section>
+
+    <section class="panel" id="secMonthly">
+      <h2>各客戶逐月毛利率與變化</h2>
+      <div class="chips noprint" id="chips"></div>
+      <div id="monthlyTable"></div>
+      <p class="muted small">點任一列，可看該客戶本期所有訂單。同統編的不同客戶代號已合併成一家。</p>
+    </section>
+
+    <section class="panel" id="secOverdue">
+      <h2>逾期帳款</h2>
+      <div id="overdueTable"></div>
+      <h3>應收待處理（到期日空白，無法判斷是否逾期）</h3>
+      <div id="arPendingTable"></div>
+    </section>
+
+    <section class="panel" id="secBelow">
+      <h2>低於成本訂單</h2>
+      <div id="belowTable"></div>
+    </section>
+
+    <section class="panel" id="secPending">
+      <h2>待處理清單（未納入任何計算）</h2>
+      <div id="pendingTable"></div>
+      <h3>提示（已納入計算，但請核對）</h3>
+      <div id="flagTable"></div>
+    </section>
+
+    <section class="panel noprint" id="secHandoff">
+      <h2>② AI 交接包（只含代號與彙總數字）</h2>
+      <p class="muted">按「產生」後，下面整段就是要給 AI 的內容。<b>畫面上看到的＝複製的＝下載的</b>，一字不差。每次產生都會換一組批次碼；對照表只在這個分頁。</p>
+      <div class="row">
+        <button class="btn" id="buildBtn">產生交接包</button>
+        <button class="btn" id="copyBtn" disabled>複製</button>
+        <button class="btn" id="dlBtn" disabled>下載 .txt</button>
+        <span id="copyMsg" class="muted"></span>
+      </div>
+      <pre id="handoffText" class="handoff" tabindex="0"></pre>
+    </section>
+
+    <section class="panel noprint" id="secRestore">
+      <h2>③ 貼回 AI 回覆 → 代號換回真名</h2>
+      <p class="muted">貼上的內容一律當純文字處理，不會被執行。<span class="tag ok">藍底</span>＝已換回真名；<span class="tag bad">紅底</span>＝查無此代號或不是本批次代號，未還原。</p>
+      <textarea id="replyIn" rows="8" placeholder="把 AI 的回覆整段貼在這裡"></textarea>
+      <div class="row"><button class="btn" id="restoreBtn">還原</button><span id="restoreMsg" class="muted"></span></div>
+      <div id="restoreOut" class="restored"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="muted small">POC：純前端、無後端、無 AI 呼叫、無外部資源。範例資料全部虛構。</footer>
+
+<script src="js/config.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/handoff.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

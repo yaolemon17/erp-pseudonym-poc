@@ -1,1 +1,3 @@
 _ref/
+.playwright-mcp/
+tests/_*
