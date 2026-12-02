@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>畫面樣板（假數字，僅供討論版面）</title>
+<style>
+  body{font-family:"Microsoft JhengHei",system-ui,sans-serif;margin:0;background:#f4f5f7;color:#222}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+  .banner{background:#fff3cd;border:1px solid #e0c36a;padding:6px 10px;border-radius:6px;font-size:13px;margin-bottom:12px}
+  h1{font-size:20px;margin:4px 0 12px}
+  .bar{display:flex;gap:12px;align-items:center;background:#fff;padding:10px 14px;border-radius:8px;margin-bottom:10px;flex-wrap:wrap}
+  .trust{background:#fff;border-left:5px solid #f0ad4e;padding:10px 14px;border-radius:8px;margin-bottom:12px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .card{background:#fff;border-radius:8px;padding:12px;cursor:pointer;border:2px solid transparent}
+  .card:hover{border-color:#4a7bd0}
+  .card .n{font-size:26px;font-weight:bold}
+  .card .t{font-size:13px;color:#555}
+  .panel{background:#fff;border-radius:8px;padding:14px;margin-bottom:14px}
+  .panel h2{font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+  .chips button,.toggle button,.tabs button{border:1px solid #bbb;background:#fff;border-radius:14px;padding:3px 10px;margin-right:4px;cursor:pointer;font-size:13px}
+  .chips button.on,.toggle button.on,.tabs button.on{background:#333;color:#fff;border-color:#333}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
+  td.num,th.num{text-align:right}
+  tr.row{cursor:pointer} tr.row:hover{background:#f7f9ff}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;color:#fff;white-space:nowrap}
+  .red{background:#c9302c}.yellow{background:#d39e00}.none{background:#7a8a99}.grey{background:#b0b0b0}
+  .down{color:#c9302c}.up{color:#2e7d32}
+  .detail td{background:#fafafa}
+  .note{font-size:12px;color:#666}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .callout{position:relative;border:2px dashed #4a7bd0;border-radius:8px;padding:2px}
+  .label{position:absolute;top:-11px;right:8px;background:#4a7bd0;color:#fff;font-size:12px;padding:1px 8px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner">這是<b>版面樣板</b>：數字是隨手填的假數字，按鈕大多可以點，用來討論「長怎樣」。藍色虛線框＋藍標籤＝說明這塊在做什麼，正式版不會有。</div>
+  <h1>月結檢查｜毛利・帳款・低於成本</h1>
+
+  <div class="callout"><span class="label">① 上傳與基準日</span>
+  <div class="bar">
+    <button>選擇 ERP 匯出的 CSV</button>
+    <span>已載入：訂單明細_2026Q3.csv（2026/08/01～2026/10/31，331 筆，33 個客戶代號）</span>
+    <span>結帳基準日 <input type="date" value="2026-10-31"></span>
+  </div></div>
+
+  <div class="callout"><span class="label">② 資料可信度：先知道有幾筆沒算進去</span>
+  <div class="trust">已納入 <b>328 筆</b>，<b style="color:#c9302c">待處理 3 筆</b>（統編空白 1、數量為零無法回推單價 1、單據日期空白 1）——這 3 筆沒有算進下面任何數字。<a href="#" onclick="return false">查看待處理清單</a></div>
+  </div>
+
+  <div class="callout"><span class="label">③ 本月先看這些（點了跳到對應表）</span>
+  <div class="cards">
+    <div class="card"><div class="n" style="color:#c9302c">3 家</div><div class="t">優先查核（毛利掉 ≥5 點或虧損）</div></div>
+    <div class="card"><div class="n">52,000 元</div><div class="t">逾期未收（3 筆，最久 57 天）</div></div>
+    <div class="card"><div class="n">2 筆</div><div class="t">低於成本出貨（合計少賺 1,110 元）</div></div>
+    <div class="card"><div class="n">24.6%</div><div class="t">10 月整體毛利率（9 月 26.1%，↓1.5 點）</div></div>
+  </div></div>
+
+  <div class="two">
+    <div class="callout"><span class="label">④ 圖：誰的毛利掉最多</span>
+    <div class="panel">
+      <h2>10 月毛利率變化（前 10 家） <span class="toggle" data-target="g1"><button class="on">圖</button><button>表</button></span></h2>
+      <div id="g1-chart"><svg id="bars" width="100%" height="230" viewBox="0 0 480 230"></svg></div>
+      <div id="g1-table" style="display:none"></div>
+      <div class="note">長條往左＝比 9 月掉；紅色＝掉 ≥5 點。</div>
+    </div></div>
+    <div class="callout"><span class="label">④ 圖：應收帳款狀態（唯一適合圓餅的資料）</span>
+    <div class="panel">
+      <h2>未收帳款組成（截至基準日） <span class="toggle" data-target="g2"><button class="on">圖</button><button>表</button></span></h2>
+      <div id="g2-chart"><svg id="pie" width="100%" height="230" viewBox="0 0 480 230"></svg></div>
+      <div id="g2-table" style="display:none"></div>
+      <div class="note">圓餅只用在「整體切幾塊」；毛利率不能加總，所以不做成圓餅。</div>
+    </div></div>
+  </div>
+
+  <div class="callout"><span class="label">⑤ 全部客戶都在：分級＋篩選，點一列看原因與明細</span>
+  <div class="panel">
+    <h2>各客戶逐月毛利率</h2>
+    <div class="chips" id="chips"></div>
+    <table><thead><tr><th>分級</th><th>客戶</th><th class="num">8 月</th><th class="num">9 月</th><th class="num">10 月</th><th class="num">變化</th><th>走勢</th><th class="num">10 月毛利（元）</th><th>原因</th></tr></thead>
+    <tbody id="tbody"></tbody></table>
+    <div class="note">門檻（可在程式最上面改）：掉 ≥5 點或本月虧損＝優先查核；掉 2～5 點或本月毛利率 &lt;10%＝留意；其餘＝未觸發警示；無法比較＝待確認（寫出原因）。</div>
+  </div></div>
+
+  <div class="callout"><span class="label">⑥ 其他報表（頁籤）＋ AI 交接包</span>
+  <div class="panel">
+    <div class="tabs"><button class="on">逾期帳款</button><button>低於成本訂單</button><button>待處理清單</button><button>AI 交接包</button><button>貼回還原</button></div>
+    <p class="note" style="margin-top:10px">（頁籤內容略。交接包頁＝畫面完整顯示＋「複製」「下載」兩顆鈕，三者同一段文字，開頭帶批次碼；貼回頁＝貼上 AI 回覆，代號換回真名，查無的代號標紅「查無此代號」。）</p>
+  </div></div>
+</div>
+
+<script>
+// 假資料：只為樣板
+var rows = [
+  {lv:"red", c:"範例緊固件股份有限公司", m:[28.0,28.0,5.3], g:600, why:"掉 22.7 點（10 月單價 5.00→3.80）"},
+  {lv:"red", c:"測試鋼材行", m:[18.2,16.9,-4.1], g:-830, why:"本月虧損；2 筆低於成本"},
+  {lv:"red", c:"示範機械有限公司", m:[22.5,23.0,16.8], g:9400, why:"掉 6.2 點"},
+  {lv:"yellow", c:"虛構五金批發", m:[9.1,9.4,8.8], g:2100, why:"毛利率 <10%（一直偏薄）"},
+  {lv:"yellow", c:"練習螺帽工廠", m:[25.0,24.8,21.9], g:7300, why:"掉 2.9 點"},
+  {lv:"none", c:"樣本工具社", m:[26.1,25.7,26.3], g:12800, why:""},
+  {lv:"none", c:"範例金屬工業（股）公司", m:[24.0,24.4,24.1], g:15200, why:"（2 個客戶代號、同統編，已合併）"},
+  {lv:"none", c:"<測試>五金&行", m:[27.3,27.0,27.6], g:5600, why:""},
+  {lv:"grey", c:"演練扣件行", m:[21.0,20.5,null], g:0, why:"待確認：10 月出貨與退貨相抵，收入為零"},
+  {lv:"grey", c:"新設試作社", m:[null,null,23.4], g:3100, why:"待確認：新客戶，無前月可比"}
+];
+var LV = {red:"優先查核", yellow:"留意", none:"未觸發警示", grey:"待確認"};
+var filter = "all";
+function pct(v){return v===null?"—":v.toFixed(1)+"%";}
+function spark(m){
+  var pts=[],x=0; m.forEach(function(v,i){ if(v!==null) pts.push((5+i*25)+","+(28-Math.max(-10,Math.min(30,v))*0.6)); });
+  return '<svg width="60" height="34"><polyline fill="none" stroke="#4a7bd0" stroke-width="2" points="'+pts.join(" ")+'"/></svg>';
+}
+function render(){
+  var chips=document.getElementById("chips"); chips.innerHTML="";
+  [["all","全部"],["red","優先查核"],["yellow","留意"],["none","未觸發警示"],["grey","待確認"]].forEach(function(k){
+    var n = k[0]==="all"?rows.length:rows.filter(function(r){return r.lv===k[0];}).length;
+    var b=document.createElement("button"); b.textContent=k[1]+" "+n; if(filter===k[0]) b.className="on";
+    b.onclick=function(){filter=k[0];render();}; chips.appendChild(b);
+  });
+  var tb=document.getElementById("tbody"); tb.innerHTML="";
+  rows.filter(function(r){return filter==="all"||r.lv===filter;}).forEach(function(r){
+    var tr=document.createElement("tr"); tr.className="row";
+    var d = (r.m[2]!==null&&r.m[1]!==null)?(r.m[2]-r.m[1]):null;
+    var cells=[
+      '<span class="tag '+r.lv+'">'+LV[r.lv]+'</span>', null,
+      pct(r.m[0]),pct(r.m[1]),pct(r.m[2]),
+      d===null?"—":'<span class="'+(d<0?"down":"up")+'">'+(d<0?"↓":"↑")+Math.abs(d).toFixed(1)+' 點</span>',
+      spark(r.m), r.g.toLocaleString(), null];
+    cells.forEach(function(h,i){ var td=document.createElement("td"); if(i>=2&&i<=5||i===7) td.className="num";
+      if(i===1) td.textContent=r.c; else if(i===8) td.textContent=r.why; else td.innerHTML=h; tr.appendChild(td); });
+    tr.onclick=function(){
+      var nx=tr.nextSibling; if(nx&&nx.className==="detail"){nx.remove();return;}
+      var dt=document.createElement("tr"); dt.className="detail";
+      var td=document.createElement("td"); td.colSpan=9;
+      td.textContent="（點開後顯示：這個客戶三個月的訂單明細，造成變化的那幾筆標黃。例：10/08 品號 S-M8 800 個，單價 3.80，成本 3.60…）";
+      dt.appendChild(td); tr.parentNode.insertBefore(dt,tr.nextSibling);
+    };
+    tb.appendChild(tr);
+  });
+}
+function bars(){
+  var s=document.getElementById("bars"), data=rows.filter(function(r){return r.m[1]!==null&&r.m[2]!==null;})
+    .map(function(r){return {c:r.c,d:r.m[2]-r.m[1]};}).sort(function(a,b){return a.d-b.d;}).slice(0,8);
+  var h='<line x1="300" y1="0" x2="300" y2="230" stroke="#999"/>';
+  data.forEach(function(o,i){ var y=8+i*27, w=Math.abs(o.d)*6, x=o.d<0?300-w:300;
+    var col=o.d<=-5?"#c9302c":(o.d<0?"#e8a33d":"#4caf50");
+    h+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="18" fill="'+col+'"/>';
+    h+='<text x="4" y="'+(y+14)+'" font-size="12"></text>';
+    h+='<text x="'+(o.d<0?x-4:x+w+4)+'" y="'+(y+14)+'" font-size="12" text-anchor="'+(o.d<0?"end":"start")+'">'+o.d.toFixed(1)+'</text>';
+  });
+  s.innerHTML=h;
+  // 客戶名用 textContent 填，示範「名稱一律當文字」
+  var texts=s.querySelectorAll('text[x="4"]'); data.forEach(function(o,i){ texts[i].textContent=o.c.slice(0,8); });
+  var t='<table><tr><th>客戶</th><th class="num">變化（點）</th></tr>';
+  document.getElementById("g1-table").innerHTML=t+'</table>';
+  var tbl=document.getElementById("g1-table").firstChild;
+  data.forEach(function(o){var tr=tbl.insertRow(); tr.insertCell().textContent=o.c; var c=tr.insertCell(); c.className="num"; c.textContent=o.d.toFixed(1);});
+}
+function pie(){
+  var parts=[["尚未到期",186000,"#7a8a99"],["逾期 1–30 天",10000,"#e8a33d"],["逾期 31–60 天",42000,"#c9302c"],["逾期 60 天以上",0,"#7b1f1f"]];
+  var tot=parts.reduce(function(a,p){return a+p[1];},0), a0=-Math.PI/2, h="";
+  parts.forEach(function(p,i){ if(!p[1]) return; var a1=a0+p[1]/tot*2*Math.PI, big=(a1-a0)>Math.PI?1:0;
+    h+='<path d="M120,115 L'+(120+95*Math.cos(a0))+','+(115+95*Math.sin(a0))+' A95,95 0 '+big+' 1 '+(120+95*Math.cos(a1))+','+(115+95*Math.sin(a1))+' Z" fill="'+p[2]+'"/>'; a0=a1; });
+  h+='<circle cx="120" cy="115" r="50" fill="#fff"/><text x="120" y="120" text-anchor="middle" font-size="14">'+Math.round(tot/1000)+' 千元</text>';
+  parts.forEach(function(p,i){ h+='<rect x="250" y="'+(50+i*30)+'" width="14" height="14" fill="'+p[2]+'"/><text x="270" y="'+(62+i*30)+'" font-size="13">'+p[0]+'　'+p[1].toLocaleString()+' 元</text>'; });
+  document.getElementById("pie").innerHTML=h;
+  var g2=document.getElementById("g2-table"); g2.innerHTML='<table><tr><th>狀態</th><th class="num">金額（元）</th></tr></table>';
+  parts.forEach(function(p){var tr=g2.firstChild.insertRow(); tr.insertCell().textContent=p[0]; var c=tr.insertCell(); c.className="num"; c.textContent=p[1].toLocaleString();});
+}
+document.querySelectorAll(".toggle").forEach(function(tg){
+  var bs=tg.querySelectorAll("button"), id=tg.getAttribute("data-target");
+  bs[0].onclick=function(){bs[0].className="on";bs[1].className="";document.getElementById(id+"-chart").style.display="";document.getElementById(id+"-table").style.display="none";};
+  bs[1].onclick=function(){bs[1].className="on";bs[0].className="";document.getElementById(id+"-chart").style.display="none";document.getElementById(id+"-table").style.display="";};
+});
+document.querySelectorAll(".tabs button").forEach(function(b,i,all){ b.onclick=function(){all.forEach(function(x){x.className="";}); b.className="on";}; });
+render(); bars(); pie();
+</script>
+</body>
+</html>
