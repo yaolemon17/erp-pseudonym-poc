@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 <header class="top">
@@ -50,20 +50,20 @@
 
     <div class="two">
       <section class="panel">
-        <h2><span>本月毛利率變化（前 <span id="topN"></span> 家）</span> <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
+        <h2><span>本月毛利率變化最大的 <span id="topN"></span> 家</span> <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartDrop-chart"></div><div id="chartDrop-table" hidden></div>
-        <p class="muted small">往左＝比上月掉；深黃＝掉 ≥ 門檻或本月虧損（優先查核）。</p>
+        <p class="muted small">往左＝比上月掉、往右＝比上月升；深黃＝優先查核。變化不到 0.5 個百分點或無法比較的客戶不畫。</p>
       </section>
       <section class="panel">
         <h2><span>未收帳款組成（截至基準日）</span> <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartAr-chart"></div><div id="chartAr-table" hidden></div>
-        <p class="muted small">只計未收的正數應收；到期日空白者另列在下方「應收待處理」。</p>
+        <p class="muted small">只計未收的正數應收，逾期天數從到期日起算；到期日空白的帳款另列在「逾期帳款」區下方。</p>
       </section>
     </div>
 
     <section class="panel" id="secAlert">
       <h2>毛利異常客戶</h2>
-      <p class="muted small" id="tierRule"></p>
+      <div id="tierRule"></div>
       <div id="alertTable"></div>
     </section>
 
@@ -77,19 +77,21 @@
     <section class="panel" id="secOverdue">
       <h2>逾期帳款</h2>
       <div id="overdueTable"></div>
-      <h3>應收待處理（到期日空白，無法判斷是否逾期）</h3>
+      <h3>到期日空白的帳款（無法判斷是否逾期）</h3>
       <div id="arPendingTable"></div>
     </section>
 
     <section class="panel" id="secBelow">
       <h2>低於成本訂單</h2>
+      <p class="muted small">依 ERP 匯出的成本計算，這些出貨的單價低於成本。請先確認成本是否正確（成本沒更新也會出現在這裡），再確認是否為清庫存或策略性報價。</p>
       <div id="belowTable"></div>
     </section>
 
     <section class="panel" id="secPending">
-      <h2>待處理清單（未納入任何計算）</h2>
+      <h2>資料檢查與修正</h2>
+      <h3>未納入計算（請回 ERP 修正後重新匯出）</h3>
       <div id="pendingTable"></div>
-      <h3>提示（已納入計算，但請核對）</h3>
+      <h3>已納入計算，但請核對</h3>
       <div id="flagTable"></div>
     </section>
 
@@ -123,11 +125,11 @@
   </ul>
 </footer>
 
-<script src="js/config.js?v=16"></script>
-<script src="js/parse.js?v=16"></script>
-<script src="js/calc.js?v=16"></script>
-<script src="js/handoff.js?v=16"></script>
-<script src="js/charts.js?v=16"></script>
-<script src="js/ui.js?v=16"></script>
+<script src="js/config.js?v=20"></script>
+<script src="js/parse.js?v=20"></script>
+<script src="js/calc.js?v=20"></script>
+<script src="js/handoff.js?v=20"></script>
+<script src="js/charts.js?v=20"></script>
+<script src="js/ui.js?v=20"></script>
 </body>
 </html>

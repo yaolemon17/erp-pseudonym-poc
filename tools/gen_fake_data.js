@@ -52,7 +52,8 @@ function randStyle() { const r = rand(); return r < 0.55 ? 'ad' : r < 0.9 ? 'roc
 // ---------- 全形（D3） ----------
 const toFull = (s) => String(s).replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xFEE0)).replace(/-/g, '－');
 
-// ---------- 產品：背景單價 × 0.75 ＝ 成本，毛利率恰為 25% ----------
+// ---------- 產品：表列單價 × 0.75 ＝ 成本（異常客戶 B、C、E、F、G 沿用表列單價＝25%） ----------
+// 背景客戶 K001～K025 另依下方 BG_MARGIN 定價（v3）
 const PRODUCTS = [
   ['S-M6', '六角螺栓 M6×20', 4.00, 3.00], ['S-M8', '六角螺栓 M8×25', 8.00, 6.00],
   ['N-M6', '六角螺帽 M6', 1.20, 0.90], ['N-M8', '六角螺帽 M8', 2.40, 1.80],
@@ -83,6 +84,23 @@ function makeCustomer(code, name, opt = {}) {
 }
 const customers = {};
 for (let i = 1; i <= 25; i++) { const code = 'K' + String(i).padStart(3, '0'); customers[code] = makeCustomer(code, fakeName()); }
+
+// v3：背景客戶各自的目標毛利率（像真實公司有高有低、帶小數）。售價＝成本÷(1−毛利率) 四捨五入到 2 位小數。
+// 不加每月隨機浮動（兩月相減可能 ≥2 點而誤觸「留意」）。H／I／J 三家用逐月目標，見 docs/01 第 5.3 節。
+// 只是查表、不呼叫亂數，所以不會牽動統編、日期、單號等既有亂數序列。
+const BG_MARGIN = {
+  K001: 0.225, K002: 0.318, K003: 0.186, K004: { 8: 0.31, 9: 0.31, 10: 0.278 }, // H 毛利小幅下滑
+  K005: 0.273, K006: 0.352, K007: 0.204, K008: 0.249, K009: 0.086,              // I 長期薄利
+  K010: { 8: 0.21, 9: 0.21, 10: 0.25 },                                          // J 毛利上升
+  K011: 0.297, K012: 0.168, K013: 0.335, K014: 0.212, K015: 0.264, K016: 0.376, K017: 0.193,
+  K018: 0.288, K019: 0.237, K020: 0.154, K021: 0.309, K022: 0.256, K023: 0.341, K024: 0.179, K025: 0.326,
+};
+function bgPrice(code, cost, date) {
+  const m = BG_MARGIN[code];
+  if (m === undefined) return undefined;
+  const mm = typeof m === 'number' ? m : m[date.getUTCMonth() + 1];
+  return Math.round(cost / (1 - mm) * 100) / 100;
+}
 customers.K007.name = '<測試>五金&行';                     // D10：名稱含 HTML 字元
 customers.K026 = makeCustomer('K026', '範例緊固件股份有限公司', { terms: 30 }); // A 毛利掉了
 customers.K027 = makeCustomer('K027', '測試鋼材行', { terms: 30 });            // B 逾期
@@ -99,13 +117,14 @@ let seq = 0;
 function addRow(o) {
   const c = customers[o.cust];
   const prod = P[o.prod];
-  const price = o.price !== undefined ? o.price : prod[2];
   const cost = o.cost !== undefined ? o.cost : prod[3];
+  const bp = o.date ? bgPrice(c.code, cost, o.date) : undefined;
+  const price = o.price !== undefined ? o.price : bp !== undefined ? bp : prod[2];
   const amount = o.amount !== undefined ? o.amount : Math.round(o.qty * price * 100) / 100;
   const due = o.due !== undefined ? o.due : addDays(o.date, c.terms);
   let paid = o.paid;
   if (paid === undefined) paid = due && due <= BASE ? addDays(due, -randInt(0, 7)) : null; // 到期日在基準日前一律已收
-  if (paid && paid < o.date) paid = o.date;
+  if (paid && paid < o.date && !o.earlyPaid) paid = o.date; // R6 刻意保留「收款早於單據日」
   seq++;
   rows.push({
     date: o.dateText !== undefined ? o.dateText : fmtDate(o.date, o.style || randStyle()),
@@ -119,7 +138,7 @@ function addRow(o) {
     cost: o.costText !== undefined ? o.costText : cost.toFixed(2),
     amount: o.amountText !== undefined ? o.amountText : String(amount),
     due: due ? fmtDate(due, o.dueStyle || randStyle()) : '',
-    paid: paid ? fmtDate(paid, randStyle()) : '',
+    paid: paid ? fmtDate(paid, o.paidStyle || randStyle()) : '',
     note: o.note || '',
     sortKey: o.date ? o.date.getTime() : 0,
   });
@@ -189,6 +208,30 @@ addRow({ cust: 'K013', prod: 'W-08', qty: 0, date: d(9, 4), priceText: '', amoun
 addRow({ cust: 'K014', prod: 'N-M6', qty: 1000, date: d(9, 5), dateText: '' });                                 // 單據日期空白
 addRow({ cust: 'K015', prod: 'N-M6', qty: 1000, date: d(9, 6), costText: '' });                                 // 單位成本空白
 addRow({ cust: 'K016', prod: 'T-04', qty: 1000, date: d(9, 7), qtyText: '' });                                  // 數量空白
+
+// ---------- v3 新增（docs/01 第 5.3 節）：一律接在最後、日期格式與收款日都寫死，不呼叫亂數，不牽動上面任何一列 ----------
+const FIX = { style: 'ad', dueStyle: 'ad', paidStyle: 'ad' };
+// L：逾期 61～90 天（K017 8/02 出貨，給 15 天特殊付款條件，到期 8/17 未收 → 75 天）
+addRow({ ...FIX, cust: 'K017', prod: 'S-M8', qty: 500, date: d(8, 2), due: d(8, 17), paid: null, note: '特殊付款條件 15 天' });
+// R1：數量含千分位
+addRow({ ...FIX, cust: 'K002', prod: 'N-M8', qty: 1200, qtyText: '1,200', date: d(9, 9), due: d(10, 9), paid: d(10, 6) });
+// R2：日期用連字號
+addRow({ ...FIX, cust: 'K006', prod: 'W-08', qty: 3000, date: d(9, 18), dateText: '2026-09-18', due: d(10, 18), paid: d(10, 15) });
+// R3：日期帶時間（不少 ERP 匯出成這樣）
+addRow({ ...FIX, cust: 'K011', prod: 'S-S4', qty: 300, date: d(10, 3), dateText: '2026/10/03 00:00:00', due: d(11, 2), paid: null });
+// R4：有單價、未稅金額空白 → 補算
+addRow({ ...FIX, cust: 'K013', prod: 'R-05', qty: 400, date: d(10, 14), amountText: '', due: d(11, 13), paid: null });
+// R5：退貨、單價空白 → 由金額回推
+addRow({ ...FIX, cust: 'K015', prod: 'T-04', qty: -200, date: d(10, 21), priceText: '', due: d(11, 20), paid: null, note: '退貨' });
+// R6：收款日期早於單據日期（預收款）
+addRow({ ...FIX, cust: 'K018', prod: 'A-12', qty: 100, date: d(9, 25), due: d(10, 25), paid: d(9, 22), earlyPaid: true, note: '預收貨款' });
+// R7：金額帶貨幣符號
+addRow({ ...FIX, cust: 'K020', prod: 'N-M6', qty: 2000, date: d(10, 7), amountText: 'NT$2,120', due: d(11, 6), paid: null });
+// R8：金額有小數（1,255 × 1.30 ＝ 1,631.50）
+addRow({ ...FIX, cust: 'K021', prod: 'N-M6', qty: 1255, date: d(10, 24), due: d(11, 23), paid: null });
+// K：新客戶，只有 10 月一筆（建立客戶會用到亂數，放在所有既有列之後）
+customers.K034 = makeCustomer('K034', '新創測試五金行', { terms: 30 });
+addRow({ ...FIX, cust: 'K034', prod: 'B-10', qty: 800, price: 12.16, date: d(10, 16), due: d(11, 15), paid: null });
 
 // ---------- 輸出 ----------
 rows.sort((a, b) => a.sortKey - b.sortKey);

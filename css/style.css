@@ -36,6 +36,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px 18px; }
 #upload.dragover { border-color: var(--yellow-d); background: #FFFBEB; }
 .drop-title { font-size: 24px; font-weight: bold; margin: 0 0 18px; text-wrap: balance; }
 #upload .error { text-align: left; }
+.scroll { overflow-x: auto; }
 .drop-actions { justify-content: center; }
 #fileInfo:empty { display: none; }
 #upload p { margin: 8px 0 0; }
@@ -60,7 +61,13 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px 18px; }
 .muted { color: var(--muted); } .small { font-size: 13px; }
 .hint { font-size: 13.5px; background: var(--tile); border: 1px solid var(--hair); color: var(--muted); padding: 10px 14px; border-radius: 4px; margin: 12px 0 0; }
 .error { white-space: pre-wrap; background: var(--yellow-l); color: var(--warn-text); padding: 10px 14px; border-radius: 4px; margin-top: 10px; }
-.trust { margin-top: 12px; padding: 10px 14px; border-left: 4px solid var(--yellow); background: var(--tile); font-size: 14px; }
+.trust { margin-top: 12px; padding: 10px 14px; border-left: 4px solid var(--yellow); background: var(--tile); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: baseline; }
+.stat b { font-size: 18px; }
+.stat.muted { margin-left: auto; font-size: 13px; }
+/* 分級圖例：一級一行，標籤在前 */
+.legend { list-style: none; margin: 0 0 4px; padding: 0; font-size: 13.5px; }
+.legend li { margin: 4px 0; }
+.legend .tier { min-width: 6.5em; text-align: center; margin-right: 6px; }
 input[type=date] { font: inherit; padding: 5px 10px; border: 1px solid #C9C9C9; border-radius: 4px; background: #fff; color: var(--ink); }
 
 /* ---------- 按鈕（品牌黃、方角，同官網「聯絡我們」） ---------- */

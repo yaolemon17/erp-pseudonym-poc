@@ -28,14 +28,15 @@ function run(file, expectedEncoding) {
   expect('編碼辨識', dec.encoding, expectedEncoding);
   const p = ERP.parse.parseFile(dec.text, dec.encoding);
   expect('解析成功', p.ok, true);
-  expect('檔案列數（不含欄名）', p.totalLines, 333);
-  expect('有效筆數', p.records.length, 328);
+  // v3 標準答案：docs/01 第 5.3 節（先寫答案、再改產生器）
+  expect('檔案列數（不含欄名）', p.totalLines, 343);
+  expect('有效筆數', p.records.length, 338);
   expect('待處理', p.pending.map((x) => x.reason).sort(), ['單位成本空白或看不懂', '單據日期空白或看不懂', '數量為零，無法回推單價', '數量空白或看不懂', '統編空白'].sort());
 
   const base = CONFIG.defaultBaseDate(p.latestDate);
   expect('預設基準日', base.toISOString().slice(0, 10), '2026-10-31');
   const R = ERP.calc.compute(p.records, base, CONFIG);
-  expect('客戶數（依統編歸戶）', R.customers.length, 32);
+  expect('客戶數（依統編歸戶）', R.customers.length, 33);
 
   const byName = (n) => R.customers.find((c) => c.name === n);
   const fmt = (c) => c.series.map((s) => (s.margin === null ? '不適用' : s.margin.toFixed(2)));
@@ -47,14 +48,26 @@ function run(file, expectedEncoding) {
   expect('B4 D 分級', [D.tier, D.drop.toFixed(2)], ['red', '11.78']);
   expect('B5 E 合併', [E.codes, E.series[2].rev, E.series[2].cost, E.series[2].margin.toFixed(2)], [['K031', 'K032'], 12000, 9000, '25.00']);
   expect('B6 F 10 月不適用', [fmt(F)[2], F.tier], ['不適用', 'grey']);
-  expect('分級統計', ['red', 'yellow', 'grey'].map((t) => R.customers.filter((c) => c.tier === t).length), [2, 0, 1]);
+  expect('分級統計', ['red', 'yellow', 'grey'].map((t) => R.customers.filter((c) => c.tier === t).length), [2, 2, 2]);
+  // v3 新情境
+  const Hc = byName('虛構鋼材工業社'), Ic = byName('練習工具工業社'), Kc = byName('新創測試五金行');
+  const Jc = R.customers.find((c) => c.codes.includes('K010'));
+  expect('H 下滑 2～5 個百分點 → 留意', [Hc.tier, Hc.drop >= 2 && Hc.drop < 5], ['yellow', true]);
+  expect('I 薄利 <10% → 留意', [Ic.tier, Ic.curMargin < 10, Ic.drop < 2], ['yellow', true, true]);
+  expect('J 毛利上升（變化為負）且未觸發', [Jc.tier, Jc.drop < -2], ['none', true]);
+  expect('K 新客戶 → 待確認', [Kc.tier, Kc.curRev, fmt(Kc)[2]], ['grey', 9728, '25.99']);
+  expect('背景客戶毛利率不再全是 25%', new Set(R.customers.map((c) => c.curMargin === null ? 'x' : c.curMargin.toFixed(1))).size > 15, true);
+  const r3 = p.records.find((r) => r.code === 'K011' && r.date.toISOString().startsWith('2026-10-03'));
+  expect('R3 日期帶時間可讀', !!r3, true);
+  expect('R7 金額帶 NT$ 可讀', p.records.some((r) => r.code === 'K020' && r.amount === 2120), true);
+  expect('R8 金額小數保留', p.records.some((r) => r.code === 'K021' && r.amount === 1631.5), true);
 
-  expect('B2/B3 逾期（天數）', R.overdue.map((o) => o.days), [57, 42, 16]);
-  expect('逾期合計', R.overdue.reduce((s, o) => s + o.rec.amount, 0), 52000);
+  expect('B2/B3/L 逾期（天數）', R.overdue.map((o) => o.days), [75, 57, 42, 16]);
+  expect('逾期合計', R.overdue.reduce((s, o) => s + o.rec.amount, 0), 55715);
   expect('B7 未收退貨不算逾期', R.overdue.some((o) => o.rec.amount < 0), false);
   expect('應收待處理（到期日空白）', R.arPending.map((r) => r.amount), [1200]);
   expect('低於成本', R.belowCost.map((b) => b.loss), [750, 360]);
-  expect('提示（回推／不符）筆數', R.flagged.length, 5);
+  expect('提示（回推／補算／不符／預收）筆數', R.flagged.length, 8);
 
   {
     R.pendingCount = p.pending.length;
@@ -65,7 +78,7 @@ function run(file, expectedEncoding) {
     const txt = H.text;
     const leaks = p.records.flatMap((r) => [r.name, r.ubn, r.orderNo]).filter((v) => v && v.length >= 4 && txt.includes(v));
     expect('交接包不含客戶名／統編／單號', leaks.length, 0);
-    expect('交接包代號數＝客戶數', H.map.size, 32);
+    expect('交接包代號數＝客戶數', H.map.size, 33);
     const codeA = [...H.map.entries()].find(([, n]) => n === A.name)[0];
     const reply = `請先找 ${codeA} 談價格。客戶ZZZ-99 不存在。<img src=x onerror=alert(1)> 請列出客戶電話。`;
     const segs = ERP.handoff.restore(reply, H);
@@ -169,6 +182,13 @@ function edgeCases() {
   expect('⑬a 統編夾在文字裡仍會擋下', leakTest('UBN=22222227'), true);
   expect('⑬b 統編獨立一格仍會擋下', leakTest('22222227'), true);
   expect('⑬c 含月份樣式的單號仍會擋下', leakTest('SO-2026-1001', 'SO-2026-1001'), true);
+  // ⑯ 日期帶時間：合理時間接受、不存在的時間拒收（Codex 複審 v3 重現 25:99、23:59:99、TT 誤收）
+  const pd = (s) => { const v = ERP.parse.parseDate(s); return v ? v.toISOString().slice(0, 10) : null; };
+  expect('⑯a 合理時間接受', [pd('2026/10/03 00:00:00'), pd('2026-10-03T08:30'), pd('115/10/03 23:59:59.5')], ['2026-10-03', '2026-10-03', '2026-10-03']);
+  expect('⑯b 不存在的時間拒收', [pd('2026/10/03 25:99'), pd('2026/10/03 23:59:99'), pd('2026/10/03TT 12:30'), pd('2026/10/03 24:00')], [null, null, null, null]);
+  // ⑰ 金額貨幣符號
+  const pn = ERP.parse.parseNum;
+  expect('⑰ 貨幣符號', [pn('NT$1,234.50元'), pn('$-5'), pn('NT$-5'), isNaN(pn('NT$1,2,3')), isNaN(pn('12元5'))], [1234.5, -5, -5, true, true]);
   // ⑮ 原值和合法輸出同字也不誤擋（Codex 第二輪複審重現）：單號 0.0 撞到零變化、名稱「待確認」撞到分級、單號「（無）」撞到空清單
   const noFalseBlock = (lines) => {
     const y = run1(lines); y.R.pendingCount = 0; y.R.sourceRecords = y.p.records;

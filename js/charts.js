@@ -41,7 +41,7 @@
     svg.appendChild(s('text', { x: cx, y: cy + 5, 'text-anchor': 'middle', 'font-size': 14 }, centerText));
     parts.forEach(function (p, i) {
       svg.appendChild(s('rect', { x: 240, y: 30 + i * 32, width: 14, height: 14, fill: p.color }));
-      svg.appendChild(s('text', { x: 262, y: 42 + i * 32, 'font-size': 13 }, p.label + '　' + Math.round(p.value).toLocaleString('en-US') + ' 元'));
+      svg.appendChild(s('text', { x: 262, y: 42 + i * 32, 'font-size': 13 }, p.label + '　' + (p.text !== undefined ? p.text : Math.round(p.value).toLocaleString('en-US')) + ' 元')); // text：呼叫端格式化好的金額，與表格一致
     });
     return svg;
   }

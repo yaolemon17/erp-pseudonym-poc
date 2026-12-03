@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var C = window.CONFIG, P = ERP.parse, K = ERP.calc, H = ERP.handoff, G = ERP.charts;
-  var state = { parsed: null, result: null, handoff: null, filter: 'all' };
+  var state = { parsed: null, result: null, handoff: null, filter: 'act' }; // 逐月表預設只看「要處理的」
   var TIER = { red: '優先查核', yellow: '留意', grey: '待確認', none: '未觸發警示' };
   // 圖表顏色（與 css 一致，Welly 配色）：深黃＝優先查核、淡黃＝下滑、灰＝上升；逾期越久黃色越深
   var COLOR = { alert: '#F5AD0B', drop: '#FCE7A0', rise: '#A6A6A6', notDue: '#E3E3E3', d30: '#FCE7A0', d60: '#FDDA5A', d90: '#F5AD0B', d90p: '#8A5A00' };
@@ -16,7 +16,15 @@
     return n;
   }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
-  function money(x) { return Math.round(x).toLocaleString('en-US'); }
+  // 金額：整數照常顯示；有小數（例如 1,631.50）就保留兩位，不偷偷四捨五入成整數
+  // 四捨五入到分：用「科學記號字串」位移小數點，避開電腦存小數的誤差（10.075、1.005 都正確進位）；
+  // 正負數同一套規則（先取絕對值再補回正負號），不顯示「-0」
+  function money(x) {
+    if (!(Math.abs(x) >= 0.005)) return '0'; // 不到半分（含極小值、-0）一律顯示 0
+    var r = Math.sign(x) * Number(Math.round(Number(Math.abs(x) + 'e2')) + 'e-2');
+    if (r === 0) r = 0; // 把 -0 變成 0
+    return Number.isInteger(r) ? r.toLocaleString('en-US') : r.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
   function pct(v) { return v === null ? '不適用' : v.toFixed(2) + '%'; }
   function iso(d) { return d ? d.toISOString().slice(0, 10) : ''; }
   // cols: [{h, num, wrap, name}]；rows: 陣列，每格可為字串或 DOM 節點
@@ -87,8 +95,7 @@
     if (!parsed.records.length) {
       // 全部都是待處理時，仍要讓經理看到「哪一行、缺什麼」
       err.textContent = filename + '：檔案裡沒有任何可計算的資料列。以下 ' + parsed.pending.length + ' 筆需要回 ERP 補正：';
-      err.appendChild(table([{ h: 'CSV 行號', num: 1 }, { h: '客戶代號' }, { h: '原因', wrap: 1 }],
-        parsed.pending.map(function (p) { return [p.line, p.code, p.reason]; })));
+      var wrap = el('div', 'scroll'); wrap.appendChild(pendingTable(parsed.pending)); err.appendChild(wrap); // 手機上表格可橫向捲動
       fail(err, keepNote); return;
     }
     state.handoff = null; resetHandoff(); // 新檔成功讀入才換掉舊的交接包與還原結果
@@ -121,10 +128,13 @@
   function render() {
     var R = state.result, pz = state.parsed;
     $('basePrint').textContent = iso(R.base);
-    clear($('trust')).appendChild(document.createTextNode(
-      '檔案共 ' + pz.totalLines + ' 列：已納入 ' + R.included + ' 筆；待處理 ' + pz.pending.length + ' 筆（未納入任何數字）' +
-      (R.excludedAfterBase ? '；單據日期晚於基準日、不納入 ' + R.excludedAfterBase + ' 筆' : '') +
-      '；需核對的提示 ' + R.flagged.length + ' 則。最晚單據日期 ' + iso(pz.latestDate) + '。'));
+    // 每一筆都有交代：已計算＋未納入＋晚於基準日＝檔案總列數（數字一律動態計算）
+    var trust = clear($('trust'));
+    [[R.included, '筆已計算'], [pz.pending.length, '筆未納入（資料要修）'], [R.flagged.length, '筆已計算、請核對']]
+      .concat(R.excludedAfterBase ? [[R.excludedAfterBase, '筆晚於基準日、不納入']] : []).forEach(function (s) {
+        var d = el('span', 'stat'); d.appendChild(el('b', '', s[0])); d.appendChild(document.createTextNode(' ' + s[1])); trust.appendChild(d);
+      });
+    trust.appendChild(el('span', 'stat muted', '檔案共 ' + pz.totalLines + ' 列，最晚單據日期 ' + iso(pz.latestDate)));
 
     // 摘要卡
     var reds = R.customers.filter(function (c) { return c.tier === 'red'; });
@@ -142,9 +152,11 @@
     });
 
     // 圖一：毛利率變化
-    $('topN').textContent = C.chartTopN;
-    var withDrop = R.customers.filter(function (c) { return c.drop !== null; })
-      .sort(function (a, b) { return b.drop - a.drop; }).slice(0, C.chartTopN);
+    // 只畫「有明顯變化」的客戶：排除無法比較（null）與變化不到 0.5 個百分點的（產品組合造成的小數差，不是經營變化）；
+    // 依變化幅度（不分升降）取前 N 家，上升的客戶也看得到
+    var withDrop = R.customers.filter(function (c) { return c.drop !== null && Math.abs(c.drop) >= 0.5; })
+      .sort(function (a, b) { return Math.abs(b.drop) - Math.abs(a.drop); }).slice(0, C.chartTopN);
+    $('topN').textContent = withDrop.length;
     clear($('chartDrop-chart')).appendChild(G.barChart(withDrop.map(function (c) {
       return { label: c.name, value: -c.drop, color: c.tier === 'red' ? COLOR.alert : c.drop > 0 ? COLOR.drop : COLOR.rise };
     })));
@@ -156,13 +168,23 @@
       { label: '尚未到期', value: b.notDue, color: COLOR.notDue }, { label: '逾期 1–30 天', value: b.d30, color: COLOR.d30 },
       { label: '逾期 31–60 天', value: b.d60, color: COLOR.d60 }, { label: '逾期 61–90 天', value: b.d90, color: COLOR.d90 },
       { label: '逾期 90 天以上', value: b.d90p, color: COLOR.d90p }];
+    parts.forEach(function (p) { p.text = money(p.value); }); // 圖例與表格用同一個格式
     var arTotal = parts.reduce(function (a, p) { return a + p.value; }, 0);
     clear($('chartAr-chart')).appendChild(G.donutChart(parts, money(arTotal) + ' 元'));
     clear($('chartAr-table')).appendChild(table([{ h: '狀態' }, { h: '金額（元）', num: 1 }], parts.map(function (p) { return [p.label, money(p.value)]; })));
 
     // 毛利異常客戶（優先查核＋留意）
     var T = C.tier;
-    $('tierRule').textContent = '判定順序：本月收入為零＝待確認（毛利率不適用）→ 本月虧損或比上月掉 ≥' + T.dropAlert + ' 個百分點＝優先查核 → 掉 ' + T.dropWatch + '～' + T.dropAlert + ' 個百分點或本月毛利率 <' + T.lowMargin + '%＝留意 → 上月無交易＝待確認 → 其餘＝未觸發警示。門檻在 js/config.js。';
+    // 分級圖例：每級一行、前面放同色標籤；門檻數字從設定檔產生（改設定，說明自動跟著變）
+    var rule = clear($('tierRule')), lg = el('ul', 'legend');
+    [['red', '本月賠錢，或毛利率比上月掉 ' + T.dropAlert + ' 個百分點以上'],
+     ['yellow', '比上月掉 ' + T.dropWatch + '～' + T.dropAlert + ' 個百分點（不含 ' + T.dropAlert + '），或本月毛利率低於 ' + T.lowMargin + '%'],
+     ['grey', '本月沒有營收（毛利率無法計算），或上月沒有交易、無從比較'],
+     ['none', '以上都不符合（不代表已確認沒問題）']].forEach(function (x) {
+      var li = el('li'); li.appendChild(tierTag(x[0])); li.appendChild(document.createTextNode(' ' + x[1])); lg.appendChild(li);
+    });
+    rule.appendChild(lg);
+    rule.appendChild(el('p', 'muted small', '判定順序：先看本月有沒有營收，再依序比對優先查核 → 留意 → 上月有沒有交易，符合就停。門檻是本工具的自訂值，可依公司習慣調整。'));
     var alerts = R.customers.filter(function (c) { return c.tier === 'red' || c.tier === 'yellow'; });
     clear($('alertTable')).appendChild(table(
       [{ h: '分級' }, { h: '客戶', name: 1 }, { h: '上月毛利率', num: 1 }, { h: '本月毛利率', num: 1 }, { h: '變化（百分點）', num: 1 }, { h: '本月營收（元）', num: 1 }, { h: '毛利金額較上月（元）', num: 1 }, { h: '原因', wrap: 1 }],
@@ -188,27 +210,49 @@
         return [R.customerByUbn.get(r.ubn).name, r.orderNo, iso(r.date), r.product, money(r.qty), r.price.toFixed(2) + (r.flags.some(function (f) { return f.indexOf('回推') >= 0; }) ? '（回推）' : ''), r.cost.toFixed(2), money(x.loss)];
       })));
 
-    // 待處理與提示
-    clear($('pendingTable')).appendChild(table([{ h: 'CSV 行號', num: 1 }, { h: '客戶代號' }, { h: '原因', wrap: 1 }],
-      pz.pending.map(function (p) { return [p.line, p.code, p.reason]; })));
-    clear($('flagTable')).appendChild(table([{ h: 'CSV 行號', num: 1 }, { h: '客戶代號' }, { h: '提示', wrap: 1 }],
-      R.flagged.map(function (r) { return [r.line, r.code, r.flags.join('；')]; })));
+    // 資料檢查與修正
+    clear($('pendingTable')).appendChild(pendingTable(pz.pending));
+    clear($('flagTable')).appendChild(table(
+      [{ h: 'Excel 第幾列', num: 1 }, { h: '客戶', name: 1 }, { h: '訂單單號' }, { h: '狀況', wrap: 1 }, { h: '建議動作', wrap: 1 }],
+      R.flagged.map(function (r) {
+        return [r.excel, r.name || who(r), r.orderNo || '未提供', r.flags.join('；'), r.flags.map(advice).join('；')];
+      })));
+  }
+
+  // 問題 → 經理該做的事（ERP 才是正本：工具只標示，回 ERP 修正）
+  // 由上往下比對，第一個符合就用；具體的寫在前面（例如「收款日期早於單據日期」要先於「單據日期」）
+  var ADVICE = [
+    ['收款日期早於', '確認是否為預收款'], ['單價由金額', '確認 ERP 單價欄是否漏填'], ['未稅金額由數量', '確認 ERP 金額欄是否漏填'],
+    ['未稅金額 ≠', '確認是否有折讓或報價調整'], ['統編不是 8 碼', '確認統編是否輸入錯誤'], ['客戶名稱空白', '到 ERP 補上客戶名稱'],
+    ['統編空白', '到 ERP 客戶主檔補上統一編號'], ['到期日看不懂', '修正帳款到期日'], ['收款日期看不懂', '修正收款日期'],
+    ['單據日期', '到 ERP 補上正確的單據日期'], ['數量為零', '確認這張單的數量與單價'], ['單位成本', '到 ERP 補上或更新品項成本'],
+    ['單價與未稅金額都空白', '到 ERP 補上單價或金額'], ['單價或金額看不懂', '確認金額欄的格式'], ['數量', '到 ERP 補上數量'],
+    ['欄數不是', '確認 ERP 匯出設定，或備註欄是否含特殊符號'],
+  ];
+  function advice(why) { for (var i = 0; i < ADVICE.length; i++) if (why.indexOf(ADVICE[i][0]) >= 0) return ADVICE[i][1]; return '回 ERP 核對這筆資料'; }
+  function who(p) { return '未提供' + (p.code ? '（客戶代號 ' + p.code + '）' : ''); }
+  function pendingTable(list) {
+    return table([{ h: 'Excel 第幾列', num: 1 }, { h: '客戶', name: 1 }, { h: '訂單單號' }, { h: '問題', wrap: 1 }, { h: '建議動作', wrap: 1 }],
+      list.map(function (p) { return [p.excel, p.name || who(p), p.orderNo || '未提供', p.reason, advice(p.reason)]; }));
   }
 
   function renderMonthly() {
     var R = state.result;
     var chips = clear($('chips'));
-    [['all', '全部'], ['red', '優先查核'], ['yellow', '留意'], ['grey', '待確認'], ['none', '未觸發警示']].forEach(function (k) {
-      var n = k[0] === 'all' ? R.customers.length : R.customers.filter(function (c) { return c.tier === k[0]; }).length;
+    // 「要處理的」＝優先查核＋留意＋待確認（預設）；「全部」看所有客戶
+    var inFilter = function (c, f) { return f === 'all' || (f === 'act' ? c.tier !== 'none' : c.tier === f); };
+    var LABEL = { act: '要處理的', all: '全部' };
+    [['act', '要處理的'], ['all', '全部'], ['red', '優先查核'], ['yellow', '留意'], ['grey', '待確認'], ['none', '未觸發警示']].forEach(function (k) {
+      var n = R.customers.filter(function (c) { return inFilter(c, k[0]); }).length;
       var btn = el('button', state.filter === k[0] ? 'on' : '', k[1] + ' ' + n);
       btn.addEventListener('click', function () { state.filter = k[0]; renderMonthly(); });
       chips.appendChild(btn);
     });
-    var list = R.customers.filter(function (c) { return state.filter === 'all' || c.tier === state.filter; });
+    var list = R.customers.filter(function (c) { return inFilter(c, state.filter); });
     var cols = [{ h: '分級' }, { h: '客戶', name: 1 }].concat(R.monthKeys.map(function (k) { return { h: k, num: 1 }; }), [{ h: '本月 vs 上月（百分點）', num: 1 }, { h: '原因', wrap: 1 }]);
     var box = clear($('monthlyTable'));
     // 目前顯示範圍（列印時篩選鈕會隱藏，靠這行讓紙本看得出是不是只印了部分客戶）
-    box.appendChild(el('p', 'small muted', '目前顯示：' + (state.filter === 'all' ? '全部' : TIER[state.filter]) + ' ' + list.length + ' 家（全部共 ' + R.customers.length + ' 家）'));
+    box.appendChild(el('p', 'small muted', '目前顯示：' + (LABEL[state.filter] || TIER[state.filter]) + ' ' + list.length + ' 家（全部共 ' + R.customers.length + ' 家，按「全部」可看所有客戶）'));
     box.appendChild(table(cols, list.map(function (c) {
       var name = c.name + (c.codes.length > 1 ? '（' + c.codes.join('、') + ' 合併）' : '');
       return [tierTag(c.tier), name].concat(c.series.map(function (s) { return pct(s.margin); }), [change(c), c.reason]);
