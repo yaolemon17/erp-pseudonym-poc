@@ -64,6 +64,22 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px 18px; }
 .trust { margin-top: 12px; padding: 10px 14px; border-left: 4px solid var(--yellow); background: var(--tile); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: baseline; }
 .stat b { font-size: 18px; }
 .stat.muted { margin-left: auto; font-size: 13px; }
+/* 本月重點：白話摘要，一句一行 */
+.summary { margin: 0; padding-left: 1.2em; font-size: 15px; line-height: 1.9; }
+#secSummary { border-left: 4px solid var(--yellow); }
+/* 跳轉連結：放在數字區下方，一行小字 */
+.jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: -8px 0 18px; }
+button.link { border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; padding: 2px 8px; cursor: pointer; border-bottom: 2px solid var(--yellow); }
+button.link:hover { background: #FFFBEB; }
+/* 可收放的長表：標題列可點，前面的箭頭顯示目前狀態 */
+details.fold > summary { list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h2 { margin-bottom: 0; }
+details.fold > summary h2::before { content: '▸'; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+details.fold[open] > summary h2::before { transform: rotate(90deg); }
+details.fold[open] > summary h2 { margin-bottom: 14px; }
+details.fold > summary h2 { justify-content: flex-start; }
+
 /* 分級圖例：一級一行，標籤在前 */
 .legend { list-style: none; margin: 0 0 4px; padding: 0; font-size: 13.5px; }
 .legend li { margin: 4px 0; }
@@ -96,7 +112,7 @@ td.name { white-space: normal; min-width: 9em; max-width: 22em; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.click { cursor: pointer; } tr.click:hover td { background: #FFFBEB; }
 tr.detail > td { background: var(--tile); padding: 8px 16px; }
-#alertTable, #monthlyTable, #overdueTable, #belowTable, #pendingTable, #flagTable, #arPendingTable { overflow-x: auto; }
+#alertTable, #growthTable, #monthlyTable, #overdueTable, #belowTable, #pendingTable, #flagTable, #arPendingTable { overflow-x: auto; }
 
 /* 分級標籤：要處理的實心黃、要留意的黃框、沒問題的淡化，眼睛先看到要處理的 */
 .tier { display: inline-block; padding: 1px 10px; border-radius: 3px; font-size: 12.5px; white-space: nowrap; border: 1px solid transparent; }
@@ -162,6 +178,9 @@ footer { text-align: center; padding: 10px 0 28px; }
   .panel, .card { break-inside: auto; }
   .cards, .two, #secAlert { break-inside: avoid; }
   .handoff { max-height: none; }
+  details.fold > summary h2::before { display: none; }   /* 紙本不需要收放箭頭 */
+  .summary { font-size: 11px; line-height: 1.6; }
+  #secSummary { break-inside: avoid; }
   tr.detail { display: none; }
-  #alertTable, #monthlyTable, #overdueTable, #belowTable, #pendingTable, #flagTable, #arPendingTable { overflow: visible; }
+  #alertTable, #growthTable, #monthlyTable, #overdueTable, #belowTable, #pendingTable, #flagTable, #arPendingTable { overflow: visible; }
 }

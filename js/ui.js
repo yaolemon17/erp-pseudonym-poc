@@ -52,7 +52,8 @@
   function tierTag(t) { return el('span', 'tier ' + t, TIER[t]); }
   function change(c) {
     if (c.drop === null) return '—';
-    return el('span', c.drop > 0 ? 'down' : c.drop < 0 ? 'up' : '', (c.drop > 0 ? '↓' : c.drop < 0 ? '↑' : '') + Math.abs(c.drop).toFixed(2)); // 單位「百分點」寫在欄名
+    if (Math.abs(c.drop) < 0.005) return '0.00'; // 顯示到小數兩位仍是 0 就不加箭頭，避免「↓0.00」
+    return el('span', c.drop > 0 ? 'down' : 'up', (c.drop > 0 ? '↓' : '↑') + Math.abs(c.drop).toFixed(2)); // 單位「百分點」寫在欄名
   }
 
   // ---------- 讀檔 ----------
@@ -147,7 +148,7 @@
      [pct(R.total.margin), R.curKey + ' 整體毛利率（上月 ' + pct(R.total.prevMargin) + '）', 'secMonthly']].forEach(function (c) {
       var d = el('div', 'card' + (c[3] ? ' ' + c[3] : '')); var n = el('div', 'n', c[0]);
       d.appendChild(n); d.appendChild(el('div', 't', c[1]));
-      d.addEventListener('click', function () { $(c[2]).scrollIntoView({ behavior: 'smooth' }); });
+      d.addEventListener('click', function () { jump(c[2]); });
       cards.appendChild(d);
     });
 
@@ -191,6 +192,9 @@
       alerts.map(function (c) { return [tierTag(c.tier), c.name, pct(c.prevMargin), pct(c.curMargin), change(c), money(c.curRev), money(c.profitChange), c.reason]; })));
 
     renderMonthly();
+    renderGrowth(R);
+    renderSummary(R, pz);
+    renderJumps(R, pz);
 
     // 逾期帳款
     clear($('overdueTable')).appendChild(table(
@@ -210,7 +214,9 @@
         return [R.customerByUbn.get(r.ubn).name, r.orderNo, iso(r.date), r.product, money(r.qty), r.price.toFixed(2) + (r.flags.some(function (f) { return f.indexOf('回推') >= 0; }) ? '（回推）' : ''), r.cost.toFixed(2), money(x.loss)];
       })));
 
-    // 資料檢查與修正
+    // 資料檢查與修正：標題常駐顯示筆數；有「未納入計算」的資料就預設展開，不讓問題被收起來
+    $('pendingCount').textContent = '（未納入 ' + pz.pending.length + ' 筆、已納入請核對 ' + R.flagged.length + ' 筆）';
+    $('secPending').open = pz.pending.length > 0;
     clear($('pendingTable')).appendChild(pendingTable(pz.pending));
     clear($('flagTable')).appendChild(table(
       [{ h: 'Excel 第幾列', num: 1 }, { h: '客戶', name: 1 }, { h: '訂單單號' }, { h: '狀況', wrap: 1 }, { h: '建議動作', wrap: 1 }],
@@ -218,6 +224,70 @@
         return [r.excel, r.name || who(r), r.orderNo || '未提供', r.flags.join('；'), r.flags.map(advice).join('；')];
       })));
   }
+
+  // ---------- 本月毛利金額增加前 5 家（篩選規則只寫在這裡）----------
+  // 條件：本月與上月營收都為正（本月有交易、不是退貨基期造成的假成長）、本月毛利金額比上月增加。
+  // 毛利增加不等於沒風險，所以表格同時顯示原本的分級與毛利率變化。
+  function growthList(R) {
+    var at = function (c, k) { return c.series.filter(function (s) { return s.month === k; })[0] || { rev: 0, cost: 0 }; };
+    return R.customers.filter(function (c) { return at(c, R.curKey).rev > 0 && at(c, R.prevKey).rev > 0 && c.profitChange > 0; })
+      .sort(function (a, b) { return b.profitChange - a.profitChange; }).slice(0, 5);
+  }
+  function renderGrowth(R) {
+    var list = growthList(R);
+    clear($('growthTable')).appendChild(table(
+      [{ h: '分級' }, { h: '客戶', name: 1 }, { h: '本月毛利（元）', num: 1 }, { h: '比上月多賺（元）', num: 1 }, { h: '毛利率變化（百分點）', num: 1 }],
+      list.map(function (c) { return [tierTag(c.tier), c.name, money(c.profit), '+' + money(c.profitChange), change(c)]; })));
+  }
+
+  // ---------- 本月重點：用已算好的數字組成白話句（不呼叫 AI、不對外連線），只在畫面上看 ----------
+  // 期間要說清楚：毛利是「本月對上月」，逾期與低於成本是「截至結帳日」
+  function renderSummary(R, pz) {
+    var ul = clear($('summary')), base = iso(R.base);
+    function line(text) { ul.appendChild(el('li', '', text)); }
+    function names(list, f) { return list.slice(0, 3).map(f).join('、') + (list.length > 3 ? '等' : ''); }
+    var reds = R.customers.filter(function (c) { return c.tier === 'red'; }), yel = R.customers.filter(function (c) { return c.tier === 'yellow'; });
+    line('毛利（' + R.curKey + ' 對比上月）：' + (reds.length ? '優先查核 ' + reds.length + ' 家—' + names(reds, function (c) { return c.name + '（' + c.reason.split(/[，（]/)[0] + '）'; }) : '沒有要優先查核的客戶') +
+      (yel.length ? '；另有 ' + yel.length + ' 家要留意。' : '。'));
+    // 「到期日空白、無法判斷」的帳款要一起講，不能把「不知道」說成「沒逾期」
+    var unknown = R.arPending.length ? '；另有 ' + R.arPending.length + ' 筆因到期日空白，無法判斷是否逾期' : '';
+    if (R.overdue.length) {
+      var od = R.overdue.reduce(function (a, o) { return a + o.rec.amount; }, 0), top = R.overdue[0];
+      line('逾期帳款（截至結帳日 ' + base + '）：' + R.overdue.length + ' 筆共 ' + money(od) + ' 元，最久 ' + top.days + ' 天（' + R.customerByUbn.get(top.rec.ubn).name + '）' + unknown + '。');
+    } else line('逾期帳款（截至結帳日 ' + base + '）：未發現已確認的逾期帳款' + unknown + '。');
+    if (R.belowCost.length) {
+      var loss = R.belowCost.reduce(function (a, b) { return a + b.loss; }, 0);
+      line('低於成本出貨（截至結帳日）：' + R.belowCost.length + ' 筆，依匯出成本計算差額 ' + money(loss) + ' 元，建議先核對成本是否更新。');
+    }
+    var g = growthList(R);
+    if (g.length) line('毛利金額增加最多（對比上月）：' + names(g, function (c) { return c.name + '（多賺 ' + money(c.profitChange) + ' 元）'; }) + '。');
+    if (pz.pending.length || R.flagged.length) line('資料：' + pz.pending.length + ' 筆未納入計算、' + R.flagged.length + ' 筆已納入但請核對，詳見「資料檢查與修正」。');
+  }
+
+  // ---------- 跳轉：數字卡與文字連結共用同一個函式（先展開收起的區塊，再捲過去、移入焦點）----------
+  function jump(id) {
+    var t = $(id);
+    if (t.tagName === 'DETAILS') t.open = true;
+    t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true });
+  }
+  function renderJumps(R, pz) {
+    var nav = clear($('jumps'));
+    nav.appendChild(el('span', 'muted small', '跳到：'));
+    [['secAlert', '毛利異常'], ['secGrowth', '毛利增加'], ['secMonthly', '逐月毛利率'], ['secOverdue', '逾期帳款'], ['secBelow', '低於成本'],
+     ['secPending', '資料檢查'], ['secHandoff', 'AI 交接包']].forEach(function (x) {
+      var b = el('button', 'link', x[1]); b.type = 'button';
+      b.addEventListener('click', function () { jump(x[0]); });
+      nav.appendChild(b);
+    });
+  }
+
+  // 列印：收起的長表也要印（不讓老闆的紙本默默少一塊）；印完或取消後恢復原本的收放狀態
+  var foldState = [];
+  window.addEventListener('beforeprint', function () {
+    foldState = Array.prototype.map.call(document.querySelectorAll('details.fold'), function (d) { var o = d.open; d.open = true; return [d, o]; });
+  });
+  window.addEventListener('afterprint', function () { foldState.forEach(function (x) { x[0].open = x[1]; }); foldState = []; });
 
   // 問題 → 經理該做的事（ERP 才是正本：工具只標示，回 ERP 修正）
   // 由上往下比對，第一個符合就用；具體的寫在前面（例如「收款日期早於單據日期」要先於「單據日期」）

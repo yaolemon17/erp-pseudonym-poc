@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=24">
 </head>
 <body>
 <header class="top">
@@ -46,7 +46,14 @@
       <div id="trust" class="trust"></div>
     </section>
 
+    <!-- 本月重點：網頁用已算好的數字組成白話句子（不呼叫 AI、不對外連線），只在畫面上看 -->
+    <section class="panel" id="secSummary">
+      <h2>本月重點</h2>
+      <ul id="summary" class="summary"></ul>
+    </section>
+
     <section class="cards" id="cards"></section>
+    <nav class="jumps noprint" id="jumps" aria-label="跳到報表區塊"></nav>
 
     <div class="two">
       <section class="panel">
@@ -67,12 +74,19 @@
       <div id="alertTable"></div>
     </section>
 
-    <section class="panel" id="secMonthly">
-      <h2>各客戶逐月毛利率與變化</h2>
+    <section class="panel" id="secGrowth">
+      <h2>本月毛利金額增加前 5 家</h2>
+      <p class="muted small">只列兩個月營收都為正、本月毛利金額比上月增加的客戶。毛利增加不代表沒有風險，請一併看「分級」與「毛利率變化」。</p>
+      <div id="growthTable"></div>
+    </section>
+
+    <!-- 長表可收放；列印時一律展開（見 ui.js beforeprint） -->
+    <details class="panel fold" id="secMonthly" open>
+      <summary><h2>各客戶逐月毛利率與變化</h2></summary>
       <div class="chips noprint" id="chips"></div>
       <div id="monthlyTable"></div>
       <p class="muted small">點任一列，可看該客戶本期所有訂單。同統編的不同客戶代號已合併成一家。</p>
-    </section>
+    </details>
 
     <section class="panel" id="secOverdue">
       <h2>逾期帳款</h2>
@@ -87,13 +101,13 @@
       <div id="belowTable"></div>
     </section>
 
-    <section class="panel" id="secPending">
-      <h2>資料檢查與修正</h2>
+    <details class="panel fold" id="secPending">
+      <summary><h2>資料檢查與修正 <span class="muted small" id="pendingCount"></span></h2></summary>
       <h3>未納入計算（請回 ERP 修正後重新匯出）</h3>
       <div id="pendingTable"></div>
       <h3>已納入計算，但請核對</h3>
       <div id="flagTable"></div>
-    </section>
+    </details>
 
     <section class="panel noprint" id="secHandoff">
       <h2>② AI 交接包（只含代號與彙總數字）</h2>
@@ -125,11 +139,11 @@
   </ul>
 </footer>
 
-<script src="js/config.js?v=20"></script>
-<script src="js/parse.js?v=20"></script>
-<script src="js/calc.js?v=20"></script>
-<script src="js/handoff.js?v=20"></script>
-<script src="js/charts.js?v=20"></script>
-<script src="js/ui.js?v=20"></script>
+<script src="js/config.js?v=24"></script>
+<script src="js/parse.js?v=24"></script>
+<script src="js/calc.js?v=24"></script>
+<script src="js/handoff.js?v=24"></script>
+<script src="js/charts.js?v=24"></script>
+<script src="js/ui.js?v=24"></script>
 </body>
 </html>
