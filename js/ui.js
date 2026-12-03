@@ -111,7 +111,6 @@
     var base = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
     var R = K.compute(state.parsed.records, base, C);
     R.pendingCount = state.parsed.pending.length;
-    R.sourceRecords = state.parsed.records;
     state.result = R;
     render();
   }

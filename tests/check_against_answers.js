@@ -144,6 +144,45 @@ function edgeCases() {
   x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
   let ok11 = true; try { ERP.handoff.build(x.R, CONFIG); } catch (e) { ok11 = false; }
   expect('⑪ 名稱撞到說明文字不誤擋', ok11, true);
+  // ⑫ 訂單單號 2026 與月份 2026-10 字串重疊，不誤判外洩（Codex 整體評估時重現）
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, no: '2026' })]);
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  let ok12 = true; try { ERP.handoff.build(x.R, CONFIG); } catch (e) { ok12 = false; }
+  expect('⑫ 單號撞到月份不誤擋', ok12, true);
+  // ⑫b 單號 1234、逾期剛好 1234 天（到期 2023-06-15、基準日 2026-10-31）不誤擋（Codex 複審 21:45 重現）
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, no: '1234', due: '2023/06/15' })], '2026-10-31');
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  let ok12b = true, txt12b = ''; try { txt12b = ERP.handoff.build(x.R, CONFIG).text; } catch (e) { ok12b = false; }
+  expect('⑫b 單號撞到逾期天數不誤擋', [ok12b, txt12b.includes('1234 天')], [true, true]);
+  // ⑫c 單號 2026-10 與月份同字：內容上無法區分，也不帶可辨識資訊，不誤擋
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, no: '2026-10' })]);
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  let ok12c = true; try { ERP.handoff.build(x.R, CONFIG); } catch (e) { ok12c = false; }
+  expect('⑫c 單號與月份同字不誤擋', ok12c, true);
+  // ⑬ 自我檢查仍然有效：模擬程式錯誤把「UBN=統編」、「SO-2026-10xx 單號」塞進資料段，都要擋下
+  const leakTest = (inject, no) => {
+    const y = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, ubn: '22222227', name: '甲公司', no: no })]);
+    y.R.pendingCount = 0; y.R.sourceRecords = y.p.records;
+    y.R.monthKeys = y.R.monthKeys.concat([inject]);
+    try { ERP.handoff.build(y.R, CONFIG); return false; } catch (e) { return /自我檢查失敗/.test(e.message); }
+  };
+  expect('⑬a 統編夾在文字裡仍會擋下', leakTest('UBN=22222227'), true);
+  expect('⑬b 統編獨立一格仍會擋下', leakTest('22222227'), true);
+  expect('⑬c 含月份樣式的單號仍會擋下', leakTest('SO-2026-1001', 'SO-2026-1001'), true);
+  // ⑮ 原值和合法輸出同字也不誤擋（Codex 第二輪複審重現）：單號 0.0 撞到零變化、名稱「待確認」撞到分級、單號「（無）」撞到空清單
+  const noFalseBlock = (lines) => {
+    const y = run1(lines); y.R.pendingCount = 0; y.R.sourceRecords = y.p.records;
+    try { ERP.handoff.build(y.R, CONFIG); return true; } catch (e) { return e.message; }
+  };
+  expect('⑮a 單號 0.0 不誤擋', noFalseBlock([row({ date: '2026/09/01', qty: 1, price: 100, cost: 50, amt: 100, no: '0.0' }),
+    row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100, no: '0.0' })]), true);
+  expect('⑮b 名稱「待確認」不誤擋', noFalseBlock([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, name: '待確認' })]), true);
+  expect('⑮c 單號「（無）」不誤擋', noFalseBlock([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, no: '（無）' })]), true);
+  // ⑭ 基準日早於所有交易：給明確提示，不是程式錯誤
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })], '2026-07-31');
+  x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;
+  let msg14 = ''; try { ERP.handoff.build(x.R, CONFIG); } catch (e) { msg14 = e.message; }
+  expect('⑭ 空期間給明確提示', /沒有任何已納入的交易/.test(msg14), true);
 }
 
 run(process.argv[2] || path.join(ROOT, 'data', '虛構_ERP訂單明細_2026-08至10.csv'), 'UTF-8');
