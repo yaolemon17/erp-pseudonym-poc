@@ -1,1 +1,2 @@
 data/*.csv -text
+tests/blind/*.csv -text
