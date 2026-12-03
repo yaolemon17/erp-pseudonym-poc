@@ -8,30 +8,29 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
 <header class="top">
   <h1>月結檢查：毛利・帳款・低於成本</h1>
-  <p class="lead">上傳 ERP 匯出檔，馬上看出哪些客戶要處理｜客戶資料不離開這台電腦</p>
+  <p class="lead">上傳 ERP 匯出檔，馬上看出哪些客戶要處理——資料只在你的瀏覽器裡計算，不會上傳</p>
 </header>
 
 <main>
+  <!-- 首頁只有一個焦點：拖放框。其餘說明放在框下方的步驟與頁尾備註 -->
   <section class="panel noprint" id="upload">
-    <p class="drop-title">把 ERP 匯出的訂單明細 CSV 拖進來</p>
+    <p class="drop-title">把 ERP 訂單明細 CSV 拖進來</p>
     <div class="row drop-actions">
-      <label class="btn">或選擇檔案<input type="file" id="file" accept=".csv,text/csv" hidden></label>
-      <a class="sample" href="data/虛構_ERP訂單明細_2026-08至10.csv" download>沒有檔案？下載範例檔（全部虛構）</a>
+      <label class="btn">選擇檔案<input type="file" id="file" accept=".csv,text/csv" hidden></label>
     </div>
-    <p id="fileInfo" class="muted small">只在這個分頁處理，不會上傳；關掉分頁就消失。</p>
-    <p class="muted small drop-note">請用 ERP 原始匯出檔，別先用 Excel 存過（開頭的 0 會不見）。</p>
-    <ol class="steps">
-      <li><b>上傳</b>訂單明細</li>
-      <li><b>看哪些客戶要處理</b>毛利掉了・帳拖太久・賣低於成本</li>
-      <li><b>交給 AI 寫分析</b>只給代號與彙總數字，不給客戶名</li>
-    </ol>
+    <p id="fileInfo" class="muted small"></p>
     <div id="error" class="error" hidden></div>
   </section>
+  <ol class="steps noprint">
+    <li><b>上傳</b>訂單明細</li>
+    <li><b>看哪些客戶要處理</b>毛利掉了・帳拖太久・賣低於成本</li>
+    <li><b>交給 AI 寫分析</b>只給代號與彙總數字，不給客戶名</li>
+  </ol>
 
   <div id="report" hidden>
     <section class="panel">
@@ -116,13 +115,19 @@
   </div>
 </main>
 
-<footer class="muted small">POC：純前端、無後端、無 AI 呼叫、無外部資源。範例資料全部虛構。</footer>
+<footer class="muted small">
+  <ul class="notes">
+    <li>沒有檔案？<a class="sample" href="data/虛構_ERP訂單明細_2026-08至10.csv" download>下載範例檔</a>（全部虛構）</li>
+    <li>請用 ERP 原始匯出檔，別先用 Excel 存過（統編、電話開頭的 0 會不見）</li>
+    <li>POC：純前端、無後端、無 AI 呼叫、無外部資源；資料只在這個分頁，關掉就消失</li>
+  </ul>
+</footer>
 
-<script src="js/config.js?v=14"></script>
-<script src="js/parse.js?v=14"></script>
-<script src="js/calc.js?v=14"></script>
-<script src="js/handoff.js?v=14"></script>
-<script src="js/charts.js?v=14"></script>
-<script src="js/ui.js?v=14"></script>
+<script src="js/config.js?v=16"></script>
+<script src="js/parse.js?v=16"></script>
+<script src="js/calc.js?v=16"></script>
+<script src="js/handoff.js?v=16"></script>
+<script src="js/charts.js?v=16"></script>
+<script src="js/ui.js?v=16"></script>
 </body>
 </html>

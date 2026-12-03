@@ -31,25 +31,30 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px 18px; }
 .panel { background: var(--card); border: 1px solid var(--hair); border-radius: 4px; padding: 20px 22px; margin-bottom: 18px; }
 .panel h2 { font-size: 18px; margin: 0 0 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .panel h3 { font-size: 15px; margin: 20px 0 6px; color: var(--muted); }
-/* 上傳區：還沒有檔案時是置中的大拖放區，畫面只有這一個焦點；載入後縮成一行 */
-#upload { border: 2px dashed #C9C9C9; text-align: center; padding: 44px 24px 28px; }
+/* 首頁分層：①拖放框（唯一焦點，框裡只有大字＋按鈕）②框下方淡色三步驟 ③頁尾灰色備註。載入後框縮成一行、步驟隱藏 */
+#upload { border: 2px dashed #C9C9C9; text-align: center; padding: 56px 24px; }
 #upload.dragover { border-color: var(--yellow-d); background: #FFFBEB; }
-.drop-title { font-size: 22px; font-weight: bold; margin: 0 0 14px; }
-.drop-actions { justify-content: center; gap: 18px; }
-.sample { color: var(--ink); font-size: 14px; text-decoration: none; border-bottom: 2px solid var(--yellow); }
-.sample:hover { background: #FFFBEB; }
+.drop-title { font-size: 24px; font-weight: bold; margin: 0 0 18px; text-wrap: balance; }
+#upload .error { text-align: left; }
+.drop-actions { justify-content: center; }
+#fileInfo:empty { display: none; }
 #upload p { margin: 8px 0 0; }
-.steps { list-style: none; counter-reset: s; display: flex; justify-content: center; gap: 0; margin: 28px auto 0; padding: 22px 0 0; border-top: 1px solid #EBEBEB; max-width: 760px; }
-.steps li { counter-increment: s; flex: 1; font-size: 13px; color: var(--muted); padding: 0 12px; position: relative; }
-.steps li::before { content: counter(s); display: block; width: 28px; height: 28px; line-height: 28px; margin: 0 auto 6px; border-radius: 50%; background: var(--yellow); color: var(--ink); font-weight: bold; }
-.steps li + li::after { content: '→'; position: absolute; left: -8px; top: 3px; color: #BDBDBD; }
+.steps { list-style: none; counter-reset: s; display: flex; justify-content: center; margin: 8px auto 0; padding: 0; max-width: 760px; }
+.steps li { counter-increment: s; flex: 1; font-size: 13px; color: var(--muted); padding: 0 12px; position: relative; text-align: center; }
+.steps li::before { content: counter(s); display: block; width: 26px; height: 26px; line-height: 26px; margin: 0 auto 6px; border-radius: 50%; background: var(--yellow); color: var(--ink); font-weight: bold; font-size: 13px; }
+.steps li + li::after { content: '→'; position: absolute; left: -8px; top: 2px; color: #BDBDBD; }
 .steps b { display: block; color: var(--ink); font-size: 14px; }
 #upload.loaded { text-align: left; padding: 12px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 #upload.loaded .drop-title { font-size: 15px; margin: 0; }
 #upload.loaded .drop-actions { justify-content: flex-start; margin: 0; }
 #upload.loaded p { margin: 0; }
-#upload.loaded .drop-note, #upload.loaded .steps, #upload.loaded .sample { display: none; }
 #upload.loaded .error { flex-basis: 100%; }
+#upload.loaded + .steps { display: none; }
+/* 頁尾備註 */
+.notes { list-style: none; margin: 0 auto; padding: 18px 18px 0; max-width: 1180px; border-top: 1px solid #EBEBEB; text-align: center; }
+.notes li { margin: 2px 0; }
+.sample { color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--yellow); }
+.sample:hover { background: #FFFBEB; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .between { justify-content: space-between; }
 .muted { color: var(--muted); } .small { font-size: 13px; }
