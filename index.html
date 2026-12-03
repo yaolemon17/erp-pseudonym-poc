@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -21,6 +21,9 @@
     <h2>① 上傳 ERP 訂單明細（CSV）</h2>
     <div class="row">
       <label class="btn">選擇檔案<input type="file" id="file" accept=".csv,text/csv" hidden></label>
+      <span class="muted">或直接把 CSV 檔拖進這個框</span>
+    </div>
+    <div class="row">
       <span id="fileInfo" class="muted">尚未選擇檔案。檔案只在這個分頁處理，不會上傳；關掉分頁就消失。</span>
     </div>
     <p class="hint">請直接上傳 ERP 匯出的檔案，不要先用 Excel 打開再存檔（統編、電話開頭的 0 會被 Excel 吃掉）。範例檔：<code>data/虛構_ERP訂單明細_2026-08至10.csv</code>（全部虛構）。</p>
@@ -36,7 +39,7 @@
           <span id="basePrint" class="printonly"></span>
           <span class="muted" id="baseNote"></span>
         </div>
-        <button class="btn noprint" id="printBtn">列印給老闆</button>
+        <button class="btn noprint" id="printBtn">列印</button>
       </div>
       <div id="trust" class="trust"></div>
     </section>
@@ -45,12 +48,12 @@
 
     <div class="two">
       <section class="panel">
-        <h2>本月毛利率變化（前 <span id="topN"></span> 家） <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
+        <h2><span>本月毛利率變化（前 <span id="topN"></span> 家）</span> <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartDrop-chart"></div><div id="chartDrop-table" hidden></div>
         <p class="muted small">往左＝比上月掉；紅色＝掉 ≥ 門檻或本月虧損。</p>
       </section>
       <section class="panel">
-        <h2>未收帳款組成（截至基準日） <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
+        <h2><span>未收帳款組成（截至基準日）</span> <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartAr-chart"></div><div id="chartAr-table" hidden></div>
         <p class="muted small">只計未收的正數應收；到期日空白者另列在下方「應收待處理」。</p>
       </section>
@@ -112,11 +115,11 @@
 
 <footer class="muted small">POC：純前端、無後端、無 AI 呼叫、無外部資源。範例資料全部虛構。</footer>
 
-<script src="js/config.js"></script>
-<script src="js/parse.js"></script>
-<script src="js/calc.js"></script>
-<script src="js/handoff.js"></script>
-<script src="js/charts.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/parse.js?v=7"></script>
+<script src="js/calc.js?v=7"></script>
+<script src="js/handoff.js?v=7"></script>
+<script src="js/charts.js?v=7"></script>
+<script src="js/ui.js?v=7"></script>
 </body>
 </html>
