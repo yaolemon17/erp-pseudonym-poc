@@ -54,9 +54,9 @@
       var negNote = cur.rev < 0 ? '（本月收入為負：退貨大於出貨）' : '';
       var tier, reason;
       if (g === null) { tier = 'grey'; reason = '本月收入為零，毛利率不適用'; }
-      else if (profit < 0) { tier = 'red'; reason = '本月虧損（毛利為負）' + (drop !== null && drop >= T.dropAlert ? '，且比上月掉 ' + drop.toFixed(1) + ' 點' : '') + negNote; }
-      else if (drop !== null && drop >= T.dropAlert) { tier = 'red'; reason = '比上月掉 ' + drop.toFixed(1) + ' 點' + negNote; }
-      else if (drop !== null && drop >= T.dropWatch) { tier = 'yellow'; reason = '比上月掉 ' + drop.toFixed(1) + ' 點' + negNote; }
+      else if (profit < 0) { tier = 'red'; reason = '本月虧損（毛利為負）' + (drop !== null && drop >= T.dropAlert ? '，且比上月掉 ' + drop.toFixed(1) + ' 個百分點' : '') + negNote; }
+      else if (drop !== null && drop >= T.dropAlert) { tier = 'red'; reason = '比上月掉 ' + drop.toFixed(1) + ' 個百分點' + negNote; }
+      else if (drop !== null && drop >= T.dropWatch) { tier = 'yellow'; reason = '比上月掉 ' + drop.toFixed(1) + ' 個百分點' + negNote; }
       else if (g >= 0 && g < T.lowMargin) { tier = 'yellow'; reason = '本月毛利率低於 ' + T.lowMargin + '%' + negNote; }
       else if (pg === null) { tier = 'grey'; reason = '上月無交易，無法比較' + negNote; }
       else { tier = 'none'; reason = negNote; }

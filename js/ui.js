@@ -4,8 +4,8 @@
   var C = window.CONFIG, P = ERP.parse, K = ERP.calc, H = ERP.handoff, G = ERP.charts;
   var state = { parsed: null, result: null, handoff: null, filter: 'all' };
   var TIER = { red: '優先查核', yellow: '留意', grey: '待確認', none: '未觸發警示' };
-  // 圖表顏色（與 css 一致）：深橘＝優先查核、淡橘＝下滑、墨綠＝上升；逾期越久橘色越深
-  var COLOR = { alert: '#A3510F', drop: '#EBB98D', rise: '#29473C', notDue: '#C9D6CE', d30: '#F2B173', d60: '#E07B2A', d90: '#A3510F', d90p: '#5E2E08' };
+  // 圖表顏色（與 css 一致，Welly 配色）：深黃＝優先查核、淡黃＝下滑、灰＝上升；逾期越久黃色越深
+  var COLOR = { alert: '#F5AD0B', drop: '#FCE7A0', rise: '#A6A6A6', notDue: '#E3E3E3', d30: '#FCE7A0', d60: '#FDDA5A', d90: '#F5AD0B', d90p: '#8A5A00' };
 
   // ---------- 小工具 ----------
   function $(id) { return document.getElementById(id); }
@@ -44,7 +44,7 @@
   function tierTag(t) { return el('span', 'tier ' + t, TIER[t]); }
   function change(c) {
     if (c.drop === null) return '—';
-    return el('span', c.drop > 0 ? 'down' : c.drop < 0 ? 'up' : '', (c.drop > 0 ? '↓' : c.drop < 0 ? '↑' : '') + Math.abs(c.drop).toFixed(2) + ' 點');
+    return el('span', c.drop > 0 ? 'down' : c.drop < 0 ? 'up' : '', (c.drop > 0 ? '↓' : c.drop < 0 ? '↑' : '') + Math.abs(c.drop).toFixed(2)); // 單位「百分點」寫在欄名
   }
 
   // ---------- 讀檔 ----------
@@ -98,6 +98,7 @@
     $('baseDate').value = iso(base);
     $('baseNote').textContent = '預設＝' + C.defaultBaseDateText + '（最晚單據日期 ' + iso(parsed.latestDate) + '）；可修改，改完立即重算。';
     $('report').hidden = false;
+    $('upload').classList.add('loaded'); // 有報表後，上傳區縮成一行，讓出版面
     recompute();
   }
 
@@ -147,7 +148,7 @@
     clear($('chartDrop-chart')).appendChild(G.barChart(withDrop.map(function (c) {
       return { label: c.name, value: -c.drop, color: c.tier === 'red' ? COLOR.alert : c.drop > 0 ? COLOR.drop : COLOR.rise };
     })));
-    clear($('chartDrop-table')).appendChild(table([{ h: '客戶', name: 1 }, { h: '上月' , num: 1 }, { h: '本月', num: 1 }, { h: '變化', num: 1 }],
+    clear($('chartDrop-table')).appendChild(table([{ h: '客戶', name: 1 }, { h: '上月' , num: 1 }, { h: '本月', num: 1 }, { h: '變化（百分點）', num: 1 }],
       withDrop.map(function (c) { return [c.name, pct(c.prevMargin), pct(c.curMargin), change(c)]; })));
 
     // 圖二：未收帳款組成
@@ -161,10 +162,10 @@
 
     // 毛利異常客戶（優先查核＋留意）
     var T = C.tier;
-    $('tierRule').textContent = '判定順序：本月收入為零＝待確認（毛利率不適用）→ 本月虧損或比上月掉 ≥' + T.dropAlert + ' 點＝優先查核 → 掉 ' + T.dropWatch + '～' + T.dropAlert + ' 點或本月毛利率 <' + T.lowMargin + '%＝留意 → 上月無交易＝待確認 → 其餘＝未觸發警示。門檻在 js/config.js。';
+    $('tierRule').textContent = '判定順序：本月收入為零＝待確認（毛利率不適用）→ 本月虧損或比上月掉 ≥' + T.dropAlert + ' 個百分點＝優先查核 → 掉 ' + T.dropWatch + '～' + T.dropAlert + ' 個百分點或本月毛利率 <' + T.lowMargin + '%＝留意 → 上月無交易＝待確認 → 其餘＝未觸發警示。門檻在 js/config.js。';
     var alerts = R.customers.filter(function (c) { return c.tier === 'red' || c.tier === 'yellow'; });
     clear($('alertTable')).appendChild(table(
-      [{ h: '分級' }, { h: '客戶', name: 1 }, { h: '上月毛利率', num: 1 }, { h: '本月毛利率', num: 1 }, { h: '變化', num: 1 }, { h: '本月營收（元）', num: 1 }, { h: '毛利金額較上月（元）', num: 1 }, { h: '原因', wrap: 1 }],
+      [{ h: '分級' }, { h: '客戶', name: 1 }, { h: '上月毛利率', num: 1 }, { h: '本月毛利率', num: 1 }, { h: '變化（百分點）', num: 1 }, { h: '本月營收（元）', num: 1 }, { h: '毛利金額較上月（元）', num: 1 }, { h: '原因', wrap: 1 }],
       alerts.map(function (c) { return [tierTag(c.tier), c.name, pct(c.prevMargin), pct(c.curMargin), change(c), money(c.curRev), money(c.profitChange), c.reason]; })));
 
     renderMonthly();
@@ -204,7 +205,7 @@
       chips.appendChild(btn);
     });
     var list = R.customers.filter(function (c) { return state.filter === 'all' || c.tier === state.filter; });
-    var cols = [{ h: '分級' }, { h: '客戶', name: 1 }].concat(R.monthKeys.map(function (k) { return { h: k, num: 1 }; }), [{ h: '本月 vs 上月', num: 1 }, { h: '原因', wrap: 1 }]);
+    var cols = [{ h: '分級' }, { h: '客戶', name: 1 }].concat(R.monthKeys.map(function (k) { return { h: k, num: 1 }; }), [{ h: '本月 vs 上月（百分點）', num: 1 }, { h: '原因', wrap: 1 }]);
     var box = clear($('monthlyTable'));
     // 目前顯示範圍（列印時篩選鈕會隱藏，靠這行讓紙本看得出是不是只印了部分客戶）
     box.appendChild(el('p', 'small muted', '目前顯示：' + (state.filter === 'all' ? '全部' : TIER[state.filter]) + ' ' + list.length + ' 家（全部共 ' + R.customers.length + ' 家）'));

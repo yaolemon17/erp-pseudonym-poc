@@ -8,25 +8,28 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <header class="top">
   <h1>月結檢查：毛利・帳款・低於成本</h1>
-  <p class="lead">在你自己的瀏覽器裡，把 ERP 訂單匯出檔變成「毛利掉了、帳拖太久、賣低於成本」三張名單，再產生只含代號的 AI 交接包——客戶資料不離開這台電腦。</p>
+  <p class="lead">ERP 匯出檔 → 三張名單 → AI 交接包｜客戶資料不離開這台電腦</p>
 </header>
 
 <main>
   <section class="panel noprint" id="upload">
-    <h2>① 上傳 ERP 訂單明細（CSV）</h2>
-    <div class="row">
-      <label class="btn">選擇檔案<input type="file" id="file" accept=".csv,text/csv" hidden></label>
-      <span class="muted">或直接把 CSV 檔拖進這個框</span>
+    <p class="drop-title">把 ERP 匯出的訂單明細 CSV 拖進來</p>
+    <div class="row drop-actions">
+      <label class="btn">或選擇檔案<input type="file" id="file" accept=".csv,text/csv" hidden></label>
+      <a class="sample" href="data/虛構_ERP訂單明細_2026-08至10.csv" download>沒有檔案？下載範例檔（全部虛構）</a>
     </div>
-    <div class="row">
-      <span id="fileInfo" class="muted">尚未選擇檔案。檔案只在這個分頁處理，不會上傳；關掉分頁就消失。</span>
-    </div>
-    <p class="hint">請直接上傳 ERP 匯出的檔案，不要先用 Excel 打開再存檔（統編、電話開頭的 0 會被 Excel 吃掉）。範例檔：<code>data/虛構_ERP訂單明細_2026-08至10.csv</code>（全部虛構）。</p>
+    <p id="fileInfo" class="muted small">只在這個分頁處理，不會上傳；關掉分頁就消失。</p>
+    <p class="muted small drop-note">請用 ERP 原始匯出檔，別先用 Excel 存過（開頭的 0 會不見）。</p>
+    <ol class="steps">
+      <li><b>上傳</b>訂單明細</li>
+      <li><b>看三張名單</b>毛利掉了・帳拖太久・賣低於成本</li>
+      <li><b>產生 AI 交接包</b>只含代號與彙總數字</li>
+    </ol>
     <div id="error" class="error" hidden></div>
   </section>
 
@@ -50,7 +53,7 @@
       <section class="panel">
         <h2><span>本月毛利率變化（前 <span id="topN"></span> 家）</span> <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartDrop-chart"></div><div id="chartDrop-table" hidden></div>
-        <p class="muted small">往左＝比上月掉；深橘＝掉 ≥ 門檻或本月虧損（優先查核）。</p>
+        <p class="muted small">往左＝比上月掉；深黃＝掉 ≥ 門檻或本月虧損（優先查核）。</p>
       </section>
       <section class="panel">
         <h2><span>未收帳款組成（截至基準日）</span> <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
@@ -105,7 +108,7 @@
 
     <section class="panel noprint" id="secRestore">
       <h2>③ 貼回 AI 回覆 → 代號換回真名</h2>
-      <p class="muted">貼上的內容一律當純文字處理，不會被執行。<span class="tag ok">綠底</span>＝已換回真名；<span class="tag bad">橘底</span>＝查無此代號或不是本批次代號，未還原。</p>
+      <p class="muted">貼上的內容一律當純文字處理，不會被執行。<span class="tag ok">藍底</span>＝已換回真名；<span class="tag bad">黃底</span>＝查無此代號或不是本批次代號，未還原。</p>
       <textarea id="replyIn" rows="8" placeholder="把 AI 的回覆整段貼在這裡"></textarea>
       <div class="row"><button class="btn" id="restoreBtn">還原</button><span id="restoreMsg" class="muted"></span></div>
       <div id="restoreOut" class="restored"></div>
@@ -115,11 +118,11 @@
 
 <footer class="muted small">POC：純前端、無後端、無 AI 呼叫、無外部資源。範例資料全部虛構。</footer>
 
-<script src="js/config.js?v=11"></script>
-<script src="js/parse.js?v=11"></script>
-<script src="js/calc.js?v=11"></script>
-<script src="js/handoff.js?v=11"></script>
-<script src="js/charts.js?v=11"></script>
-<script src="js/ui.js?v=11"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/parse.js?v=13"></script>
+<script src="js/calc.js?v=13"></script>
+<script src="js/handoff.js?v=13"></script>
+<script src="js/charts.js?v=13"></script>
+<script src="js/ui.js?v=13"></script>
 </body>
 </html>

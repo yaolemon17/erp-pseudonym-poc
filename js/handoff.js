@@ -73,7 +73,7 @@
     L.push('');
     // 以下資料段：固定文字直接寫；會隨資料變動的值一律經過 cells()／checked() 檢查格式
     L.push('＝＝ 一、各客戶逐月毛利率與分級（本月與上月比較）＝＝');
-    L.push('分級規則：本月虧損或比上月掉 ≥' + cfg.tier.dropAlert + ' 個百分點＝優先查核；掉 ' + cfg.tier.dropWatch + '～' + cfg.tier.dropAlert + ' 點或本月毛利率 <' + cfg.tier.lowMargin + '%＝留意；本月收入為零或上月無交易＝待確認。');
+    L.push('分級規則：本月虧損或比上月掉 ≥' + cfg.tier.dropAlert + ' 個百分點＝優先查核；掉 ' + cfg.tier.dropWatch + '～' + cfg.tier.dropAlert + ' 個百分點或本月毛利率 <' + cfg.tier.lowMargin + '%＝留意；本月收入為零或上月無交易＝待確認。');
     // 月份保留完整年月（例：2026-10），跨年也不會撞名
     L.push('代號｜分級｜' + cells(R.monthKeys) + '｜變化（百分點）｜本月營收');
     R.customers.forEach(function (c) {
