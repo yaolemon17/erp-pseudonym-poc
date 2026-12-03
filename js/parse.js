@@ -4,6 +4,8 @@
 
   var HEADER = ['單據日期', '訂單單號', '客戶代號', '客戶名稱', '統一編號', '聯絡人', '聯絡電話', 'Email', '送貨地址', '業務員',
     '品號', '品名', '數量', '單位', '單價', '單位成本', '未稅金額', '帳款到期日', '收款日期', '備註'];
+  // 題目欄位清單裡的括號說明（依欄位位置）；照抄這些說明的欄名視同標準欄名
+  var SPEC_NOTE = { 4: '8碼', 12: '負數=退貨', 14: '未稅成交', 16: '數量×單價', 18: '空白=未收', 19: '業務手打' };
 
   // 讀檔：先試 UTF-8（自動去 BOM），不是合法 UTF-8 就改用 Big5
   function decode(buffer) {
@@ -49,6 +51,7 @@
   function parseNum(s) {
     var t = toHalf(s).trim();
     if (t === '') return null;
+    t = t.replace(/^\+\s*(?=(?:NT\$|\$)?\s*\d)/i, ''); // 顯式正號（+2、+NT$5）；「+-3」「++3」「+」仍判看不懂
     t = t.replace(/^(-?)\s*(?:NT\$|\$)\s*/i, '$1').replace(/\s*元$/, ''); // 有些 ERP 匯出帶貨幣符號：NT$1,200、$5、12元
     if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
     return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
@@ -73,7 +76,12 @@
     if (parsed.error) return { ok: false, error: parsed.error };
     var rows = parsed.rows;
     if (!rows.length) return { ok: false, error: '檔案是空的。' };
-    var head = rows[0].map(function (h) { return h.trim(); });
+    // 題目規格的欄名帶括號說明（「統一編號(8碼)」等），ERP 匯出可能照抄、也可能只寫欄名：兩種都認，
+    // 但只認題目原文那幾種說明；「數量(元)」這類意思不同的欄名照樣擋下（全形、半形括號都算）
+    var head = rows[0].map(function (h, k) {
+      var t = h.trim().replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, '');
+      return SPEC_NOTE[k] && t === HEADER[k] + '(' + SPEC_NOTE[k] + ')' ? HEADER[k] : h.trim();
+    });
     var bad = [];
     for (var k = 0; k < HEADER.length; k++) if (head[k] !== HEADER[k]) bad.push('第 ' + (k + 1) + ' 欄應為「' + HEADER[k] + '」，檔案是「' + (head[k] || '（空）') + '」');
     if (head.length !== HEADER.length) bad.unshift('欄位數應為 20 欄，檔案是 ' + head.length + ' 欄');
@@ -89,7 +97,8 @@
       if (r.length !== 20) { pending.push({ line: line, excel: excel, code: r[2] || '', name: '', orderNo: '', reason: '欄數不是 20 欄（' + r.length + ' 欄）' }); continue; }
       var t = r.map(function (v) { return v.trim(); });
       var rec = {
-        line: line, excel: excel, date: parseDate(t[0]), orderNo: t[1], code: t[2], name: t[3], ubn: t[4],
+        line: line, excel: excel, date: parseDate(t[0]), orderNo: t[1], code: t[2], name: t[3], ubn: toHalf(t[4]), // 全形統編轉半形，同一家才不會被拆成兩家
+
         product: t[10], qty: parseNum(t[12]), price: parseNum(t[14]), cost: parseNum(t[15]), amount: parseNum(t[16]),
         due: parseDate(t[17]), paid: parseDate(t[18]), flags: [],
       };
@@ -100,7 +109,6 @@
       else if (rec.cost === null || isNaN(rec.cost)) why = '單位成本空白或看不懂';
       else if (rec.price === null && (rec.amount === null || rec.qty === 0)) why = rec.qty === 0 ? '數量為零，無法回推單價' : '單價與未稅金額都空白，無法計算';
       else if ((rec.price !== null && isNaN(rec.price)) || (rec.amount !== null && isNaN(rec.amount))) why = '單價或金額看不懂';
-      else if (t[17] && !rec.due) why = '帳款到期日看不懂';
       else if (t[18] && !rec.paid) why = '收款日期看不懂';
       if (why) { pending.push({ line: line, excel: excel, code: rec.code, name: rec.name, orderNo: rec.orderNo, reason: why }); continue; }
 
@@ -110,6 +118,8 @@
       if (!/^\d{8}$/.test(rec.ubn)) rec.flags.push('統編不是 8 碼數字（照常計算，請核對）');
       if (rec.paid && rec.paid < rec.date) rec.flags.push('收款日期早於單據日期（視為已收，請確認是否為預收款）');
       if (!rec.name) rec.flags.push('客戶名稱空白');
+      // 到期日看不懂＝和空白一樣「不知道何時到期」：照算毛利，未收時列入到期日待確認，不整列排除
+      if (t[17] && !rec.due) rec.flags.push('帳款到期日看不懂（照算毛利，帳齡待確認）');
       records.push(rec);
     }
     return { ok: true, encoding: encoding, records: records, pending: pending, totalLines: rows.length - 1, latestDate: latest };

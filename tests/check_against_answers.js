@@ -211,6 +211,22 @@ function edgeCases() {
   let h18 = ''; try { h18 = ERP.handoff.build(x.R, CONFIG).text; } catch (e) { h18 = 'ERR ' + e.message; }
   expect('⑱a 同統編兩筆合併、小額顯示 <1 千元', /｜2 筆｜<1 千元/.test(h18), true);
   expect('⑱b 基準日後資料不影響最晚單據日期', h18.includes('最晚單據日期為 2026-10-05'), true);
+  // ⑲ 盲測找到的三個坑：欄名照抄題目括號說明、全形統編、數量帶正號與全形空白、到期日看不懂
+  const H19 = ['單據日期', '訂單單號', '客戶代號', '客戶名稱', '統一編號(8碼)', '聯絡人', '聯絡電話', 'Email', '送貨地址', '業務員', '品號', '品名',
+    '數量(負數=退貨)', '單位', '單價(未稅成交)', '單位成本', '未稅金額(數量×單價)', '帳款到期日', '收款日期(空白=未收)', '備註(業務手打)'].join(',');
+  const p19 = ERP.parse.parseFile([H19, row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100 })].join('\n'), 'UTF-8');
+  expect('⑲a 欄名帶題目括號說明也能讀', p19.ok && p19.records.length, 1);
+  const p19x = ERP.parse.parseFile([H19.replace('數量(負數=退貨)', '數量(元)'), row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100 })].join('\n'), 'UTF-8');
+  expect('⑲c 意思不同的括號欄名照樣擋下', p19x.ok, false);
+  const p19y = ERP.parse.parseFile([H19.replace('統一編號(8碼)', '統一編號 （ 8 碼 ）'), row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100 })].join('\n'), 'UTF-8');
+  const p19z = ERP.parse.parseFile([H19.replace('單位成本', '單位成本(未稅成交)'), row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100 })].join('\n'), 'UTF-8');
+  expect('⑲e 全形括號加空白可讀；說明放錯欄位照擋', [p19y.ok, p19z.ok], [true, false]);
+  expect('⑲d 雙重符號不誤讀', [pn('+3'), isNaN(pn('+-3')), isNaN(pn('++3')), isNaN(pn('+')), pn('+NT$5')], [3, true, true, true, 5]);
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100, ubn: '１１１１１１１２', due: '2026/11/30' }),
+    row({ date: '2026/10/02', qty: '　+2　', price: 100, cost: 50, amt: 200, no: '0002', due: '2026/11/30' }),
+    row({ date: '2026/10/03', qty: 1, price: 300, cost: 100, amt: 300, due: '2026/02/30', no: '0003' })], '2026-10-31');
+  expect('⑲b 全形統編併入同一家、正號數量可讀、到期日看不懂仍照算毛利',
+    [x.p.pending.length, x.R.customers.length, x.R.customers[0].curRev, x.R.arPending.length, x.R.overdue.length], [0, 1, 600, 1, 0]);
   // ⑭ 基準日早於所有交易：給明確提示，不是程式錯誤
   x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })], '2026-07-31');
   x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;

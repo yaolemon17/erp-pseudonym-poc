@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=27">
 </head>
 <body>
 <header class="top">
@@ -64,7 +64,7 @@
       <section class="panel">
         <h2><span>未收帳款組成（截至基準日）</span> <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartAr-chart"></div><div id="chartAr-table" hidden></div>
-        <p class="muted small">只計未收的正數應收，逾期天數從到期日起算；到期日空白的帳款另列在「逾期帳款」區下方。</p>
+        <p class="muted small">只計未收的正數應收，逾期天數從到期日起算；到期日空白或看不懂的帳款另列在「逾期帳款」區下方。</p>
       </section>
     </div>
 
@@ -91,7 +91,7 @@
     <section class="panel" id="secOverdue">
       <h2>逾期帳款</h2>
       <div id="overdueTable"></div>
-      <h3>到期日空白的帳款（無法判斷是否逾期）</h3>
+      <h3>到期日空白或看不懂的帳款（無法判斷是否逾期）</h3>
       <div id="arPendingTable"></div>
     </section>
 
@@ -139,11 +139,11 @@
   </ul>
 </footer>
 
-<script src="js/config.js?v=26"></script>
-<script src="js/parse.js?v=26"></script>
-<script src="js/calc.js?v=26"></script>
-<script src="js/handoff.js?v=26"></script>
-<script src="js/charts.js?v=26"></script>
-<script src="js/ui.js?v=26"></script>
+<script src="js/config.js?v=27"></script>
+<script src="js/parse.js?v=27"></script>
+<script src="js/calc.js?v=27"></script>
+<script src="js/handoff.js?v=27"></script>
+<script src="js/charts.js?v=27"></script>
+<script src="js/ui.js?v=27"></script>
 </body>
 </html>

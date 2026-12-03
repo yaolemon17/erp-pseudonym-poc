@@ -112,7 +112,7 @@
     }
     L.push('');
     L.push('＝＝ 四、資料品質 ＝＝');
-    L.push('資料不完整、未納入計算：' + checked(R.pendingCount + ' 筆') + '；到期日空白、無法判斷是否逾期的未收帳款：' + checked(R.arPending.length + ' 筆') + '。');
+    L.push('資料不完整、未納入計算：' + checked(R.pendingCount + ' 筆') + '；到期日空白或看不懂、無法判斷是否逾期的未收帳款：' + checked(R.arPending.length + ' 筆') + '。');
     // 到期日待補的未收帳款：依統編彙總，只給本批次代號、筆數與泛化金額（每格經白名單檢查）
     if (R.arPending.length) {
       var ap = new Map();

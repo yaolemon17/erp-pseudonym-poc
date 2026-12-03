@@ -250,7 +250,7 @@
     line('毛利（' + R.curKey + ' 對比上月）：' + (reds.length ? '優先查核 ' + reds.length + ' 家—' + names(reds, function (c) { return c.name + '（' + c.reason.split(/[，（]/)[0] + '）'; }) : '沒有要優先查核的客戶') +
       (yel.length ? '；另有 ' + yel.length + ' 家要留意。' : '。'));
     // 「到期日空白、無法判斷」的帳款要一起講，不能把「不知道」說成「沒逾期」
-    var unknown = R.arPending.length ? '；另有 ' + R.arPending.length + ' 筆因到期日空白，無法判斷是否逾期' : '';
+    var unknown = R.arPending.length ? '；另有 ' + R.arPending.length + ' 筆因到期日空白或看不懂，無法判斷是否逾期' : '';
     if (R.overdue.length) {
       var od = R.overdue.reduce(function (a, o) { return a + o.rec.amount; }, 0), top = R.overdue[0];
       line('逾期帳款（截至結帳日 ' + base + '）：' + R.overdue.length + ' 筆共 ' + money(od) + ' 元，最久 ' + top.days + ' 天（' + R.customerByUbn.get(top.rec.ubn).name + '）' + unknown + '。');
