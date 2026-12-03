@@ -100,6 +100,7 @@
     customers.forEach(function (c) { ubnOf.set(c.ubn, c); });
     return {
       base: base, curKey: curKey, prevKey: prevKey, monthKeys: monthKeys, excludedAfterBase: excludedAfterBase,
+      lastDate: latestDate(inRange), // 已納入計算的最晚單據日期（只陳述日期，不代表資料已全部入帳）
       included: inRange.length, customers: customers, customerByUbn: ubnOf, overdue: overdue, arPending: arPending,
       arBuckets: arBuckets, belowCost: belowCost,
       total: { margin: margin(tot.rev, tot.cost), prevMargin: margin(tot.prevRev, tot.prevCost), rev: tot.rev },

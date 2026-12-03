@@ -84,6 +84,12 @@ function run(file, expectedEncoding) {
     const segs = ERP.handoff.restore(reply, H);
     expect('還原：正確代號換回真名', segs.filter((s) => s.type === 'name').map((s) => s.text), [A.name]);
     expect('還原：非本批次代號標示', segs.filter((s) => s.type === 'foreign').map((s) => s.text), ['客戶ZZZ-99']);
+    // v3 小補強：資料截止日句、到期日待補帳款的代號與泛化金額
+    expect('交接包第 5 點陳述最晚單據日期（不宣稱完整）', [txt.includes('最晚單據日期為 2026-10-28'), txt.includes('結帳基準日為 2026-10-31'), /資料已完整|資料完整/.test(txt)], [true, true, false]);
+    const k008 = R.customers.find((c) => c.codes.includes('K008'));
+    const codeK008 = [...H.map.entries()].find(([, n]) => n === k008.name)[0];
+    expect('到期日待補帳款列出代號與約略金額', txt.includes(codeK008 + '｜1 筆｜約 1 千元'), true);
+    expect('到期日待補帳款不洩漏名稱與原始金額', [txt.includes(k008.name), /\b1,?200\b/.test(txt)], [false, false]);
     const H2 = ERP.handoff.build(R, CONFIG);
     expect('重新產生交接包會換批次碼', H2.batch !== H.batch, true);
   }
@@ -198,6 +204,13 @@ function edgeCases() {
     row({ date: '2026/10/01', qty: 1, price: 100, cost: 50, amt: 100, no: '0.0' })]), true);
   expect('⑮b 名稱「待確認」不誤擋', noFalseBlock([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, name: '待確認' })]), true);
   expect('⑮c 單號「（無）」不誤擋', noFalseBlock([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1, no: '（無）' })]), true);
+  // ⑱ 到期日待補帳款：同統編多筆合併、小額格式；基準日後的資料不影響最晚單據日期
+  x = run1([row({ date: '2026/10/01', qty: 1, price: 300, cost: 100, amt: 300, due: '' }), row({ date: '2026/10/05', qty: 1, price: 150, cost: 50, amt: 150, due: '', no: '0002' }),
+    row({ date: '2026/10/31', qty: 1, price: 10, cost: 5, amt: 10, ubn: '33333338', name: '乙公司', no: '0003' })], '2026-10-20');
+  x.R.pendingCount = 0;
+  let h18 = ''; try { h18 = ERP.handoff.build(x.R, CONFIG).text; } catch (e) { h18 = 'ERR ' + e.message; }
+  expect('⑱a 同統編兩筆合併、小額顯示 <1 千元', /｜2 筆｜<1 千元/.test(h18), true);
+  expect('⑱b 基準日後資料不影響最晚單據日期', h18.includes('最晚單據日期為 2026-10-05'), true);
   // ⑭ 基準日早於所有交易：給明確提示，不是程式錯誤
   x = run1([row({ date: '2026/10/01', qty: 1, price: 1, cost: 0.5, amt: 1 })], '2026-07-31');
   x.R.pendingCount = 0; x.R.sourceRecords = x.p.records;

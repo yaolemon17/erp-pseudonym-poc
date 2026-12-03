@@ -69,6 +69,9 @@
     L.push('2. 金額為新台幣未稅，已四捨五入到' + (cfg.roundTo === 1000 ? '千元' : cfg.roundTo + '元') + '並標「約」；毛利率為（收入−成本）÷收入。');
     L.push('3. 回覆時一律照抄原代號稱呼客戶，不要改寫代號格式，也不要自創代號。');
     L.push('4. 不要要求客戶名稱、聯絡人、電話或任何原始資料。資訊不足時，請列在「需經理補充的問題」。');
+    // 資料截止日：只陳述日期，不由程式推論資料是否完整（最後交易日無法證明已全部入帳）
+    L.push('5. 本次已納入計算的最晚單據日期為 ' + (R.lastDate ? R.lastDate.toISOString().slice(0, 10) : '（無）') + '，結帳基準日為 ' + R.base.toISOString().slice(0, 10) +
+      '。單據日期無法證明資料已全部入帳；比較本月與上月前，請將「本月資料是否已全部入帳、比較期間是否一致」列入需經理補充的問題，勿僅憑本月數字偏低判定衰退。');
     L.push('請用繁體中文產出：(1) 給老闆的三行重點 (2) 毛利異常客戶的可能原因與建議動作 (3) 逾期帳款催收優先順序 (4) 低於成本出貨的處理建議 (5) 需經理補充的問題。');
     L.push('');
     // 以下資料段：固定文字直接寫；會隨資料變動的值一律經過 cells()／checked() 檢查格式
@@ -109,6 +112,15 @@
     L.push('');
     L.push('＝＝ 四、資料品質 ＝＝');
     L.push('資料不完整、未納入計算：' + checked(R.pendingCount + ' 筆') + '；到期日空白、無法判斷是否逾期的未收帳款：' + checked(R.arPending.length + ' 筆') + '。');
+    // 到期日待補的未收帳款：依統編彙總，只給本批次代號、筆數與泛化金額（每格經白名單檢查）
+    if (R.arPending.length) {
+      var ap = new Map();
+      R.arPending.forEach(function (r) { var x = ap.get(r.ubn) || { n: 0, amt: 0 }; x.n++; x.amt += r.amount; ap.set(r.ubn, x); });
+      L.push('');
+      L.push('到期日待補的未收帳款（尚無法判斷是否逾期，不是已確認逾期）：');
+      L.push('代號｜筆數｜金額');
+      ap.forEach(function (x, k) { L.push(cells([codeOf.get(k), x.n + ' 筆', approx(x.amt, cfg)])); });
+    }
     return { batch: batch, text: L.join('\n'), map: map };
   }
 
