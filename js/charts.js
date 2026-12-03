@@ -15,7 +15,7 @@
     var max = Math.max.apply(null, items.map(function (i) { return Math.abs(i.value); }).concat([1]));
     var scale = 140 / max; // 最長的負向長條起點在 x=230，數值標籤不會壓到左側客戶名
     var svg = s('svg', { viewBox: '0 0 ' + w + ' ' + h, width: '100%', role: 'img', 'aria-label': '毛利率變化長條圖' });
-    svg.appendChild(s('line', { x1: mid, y1: 0, x2: mid, y2: h, stroke: '#999' }));
+    svg.appendChild(s('line', { x1: mid, y1: 0, x2: mid, y2: h, stroke: '#C9BDA8' }));
     items.forEach(function (it, i) {
       var y = 6 + i * rowH, bw = Math.abs(it.value) * scale, x = it.value < 0 ? mid - bw : mid;
       svg.appendChild(s('text', { x: 4, y: y + 14, 'font-size': 12 }, it.label.length > 12 ? it.label.slice(0, 12) + '…' : it.label));

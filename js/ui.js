@@ -4,7 +4,8 @@
   var C = window.CONFIG, P = ERP.parse, K = ERP.calc, H = ERP.handoff, G = ERP.charts;
   var state = { parsed: null, result: null, handoff: null, filter: 'all' };
   var TIER = { red: '優先查核', yellow: '留意', grey: '待確認', none: '未觸發警示' };
-  var COLOR = { red: '#c9302c', yellow: '#e0a800', grey: '#9e9e9e', none: '#5f7a8f' };
+  // 圖表顏色（與 css 一致）：深橘＝優先查核、淡橘＝下滑、墨綠＝上升；逾期越久橘色越深
+  var COLOR = { alert: '#A3510F', drop: '#EBB98D', rise: '#29473C', notDue: '#C9D6CE', d30: '#F2B173', d60: '#E07B2A', d90: '#A3510F', d90p: '#5E2E08' };
 
   // ---------- 小工具 ----------
   function $(id) { return document.getElementById(id); }
@@ -129,11 +130,11 @@
     var odSum = R.overdue.reduce(function (a, o) { return a + o.rec.amount; }, 0);
     var lossSum = R.belowCost.reduce(function (a, b) { return a + b.loss; }, 0);
     var cards = clear($('cards'));
-    [[reds.length + ' 家', '毛利異常（優先查核）', 'secAlert', '#c9302c'],
+    [[reds.length + ' 家', '毛利異常（優先查核）', 'secAlert', 'hl'],
      [money(odSum) + ' 元', '逾期帳款（' + R.overdue.length + ' 筆' + (R.overdue.length ? '，最久 ' + R.overdue[0].days + ' 天' : '') + '）', 'secOverdue'],
      [R.belowCost.length + ' 筆', '低於成本出貨（虧損 ' + money(lossSum) + ' 元）', 'secBelow'],
      [pct(R.total.margin), R.curKey + ' 整體毛利率（上月 ' + pct(R.total.prevMargin) + '）', 'secMonthly']].forEach(function (c) {
-      var d = el('div', 'card'); var n = el('div', 'n', c[0]); if (c[3]) n.style.color = c[3];
+      var d = el('div', 'card' + (c[3] ? ' ' + c[3] : '')); var n = el('div', 'n', c[0]);
       d.appendChild(n); d.appendChild(el('div', 't', c[1]));
       d.addEventListener('click', function () { $(c[2]).scrollIntoView({ behavior: 'smooth' }); });
       cards.appendChild(d);
@@ -144,16 +145,16 @@
     var withDrop = R.customers.filter(function (c) { return c.drop !== null; })
       .sort(function (a, b) { return b.drop - a.drop; }).slice(0, C.chartTopN);
     clear($('chartDrop-chart')).appendChild(G.barChart(withDrop.map(function (c) {
-      return { label: c.name, value: -c.drop, color: c.tier === 'red' ? COLOR.red : c.drop > 0 ? '#e8a33d' : '#4caf50' };
+      return { label: c.name, value: -c.drop, color: c.tier === 'red' ? COLOR.alert : c.drop > 0 ? COLOR.drop : COLOR.rise };
     })));
     clear($('chartDrop-table')).appendChild(table([{ h: '客戶', name: 1 }, { h: '上月' , num: 1 }, { h: '本月', num: 1 }, { h: '變化', num: 1 }],
       withDrop.map(function (c) { return [c.name, pct(c.prevMargin), pct(c.curMargin), change(c)]; })));
 
     // 圖二：未收帳款組成
     var b = R.arBuckets, parts = [
-      { label: '尚未到期', value: b.notDue, color: '#7a8a99' }, { label: '逾期 1–30 天', value: b.d30, color: '#e8a33d' },
-      { label: '逾期 31–60 天', value: b.d60, color: '#c9302c' }, { label: '逾期 61–90 天', value: b.d90, color: '#8b1e1b' },
-      { label: '逾期 90 天以上', value: b.d90p, color: '#4a0d0b' }];
+      { label: '尚未到期', value: b.notDue, color: COLOR.notDue }, { label: '逾期 1–30 天', value: b.d30, color: COLOR.d30 },
+      { label: '逾期 31–60 天', value: b.d60, color: COLOR.d60 }, { label: '逾期 61–90 天', value: b.d90, color: COLOR.d90 },
+      { label: '逾期 90 天以上', value: b.d90p, color: COLOR.d90p }];
     var arTotal = parts.reduce(function (a, p) { return a + p.value; }, 0);
     clear($('chartAr-chart')).appendChild(G.donutChart(parts, money(arTotal) + ' 元'));
     clear($('chartAr-table')).appendChild(table([{ h: '狀態' }, { h: '金額（元）', num: 1 }], parts.map(function (p) { return [p.label, money(p.value)]; })));

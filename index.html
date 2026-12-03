@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>月結檢查｜ERP 資料最小化 × AI 交接包（POC）</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -50,7 +50,7 @@
       <section class="panel">
         <h2><span>本月毛利率變化（前 <span id="topN"></span> 家）</span> <span class="toggle noprint" data-target="chartDrop"><button class="on">圖</button><button>表</button></span></h2>
         <div id="chartDrop-chart"></div><div id="chartDrop-table" hidden></div>
-        <p class="muted small">往左＝比上月掉；紅色＝掉 ≥ 門檻或本月虧損。</p>
+        <p class="muted small">往左＝比上月掉；深橘＝掉 ≥ 門檻或本月虧損（優先查核）。</p>
       </section>
       <section class="panel">
         <h2><span>未收帳款組成（截至基準日）</span> <span class="toggle noprint" data-target="chartAr"><button class="on">圖</button><button>表</button></span></h2>
@@ -105,7 +105,7 @@
 
     <section class="panel noprint" id="secRestore">
       <h2>③ 貼回 AI 回覆 → 代號換回真名</h2>
-      <p class="muted">貼上的內容一律當純文字處理，不會被執行。<span class="tag ok">藍底</span>＝已換回真名；<span class="tag bad">紅底</span>＝查無此代號或不是本批次代號，未還原。</p>
+      <p class="muted">貼上的內容一律當純文字處理，不會被執行。<span class="tag ok">綠底</span>＝已換回真名；<span class="tag bad">橘底</span>＝查無此代號或不是本批次代號，未還原。</p>
       <textarea id="replyIn" rows="8" placeholder="把 AI 的回覆整段貼在這裡"></textarea>
       <div class="row"><button class="btn" id="restoreBtn">還原</button><span id="restoreMsg" class="muted"></span></div>
       <div id="restoreOut" class="restored"></div>
@@ -115,11 +115,11 @@
 
 <footer class="muted small">POC：純前端、無後端、無 AI 呼叫、無外部資源。範例資料全部虛構。</footer>
 
-<script src="js/config.js?v=9"></script>
-<script src="js/parse.js?v=9"></script>
-<script src="js/calc.js?v=9"></script>
-<script src="js/handoff.js?v=9"></script>
-<script src="js/charts.js?v=9"></script>
-<script src="js/ui.js?v=9"></script>
+<script src="js/config.js?v=11"></script>
+<script src="js/parse.js?v=11"></script>
+<script src="js/calc.js?v=11"></script>
+<script src="js/handoff.js?v=11"></script>
+<script src="js/charts.js?v=11"></script>
+<script src="js/ui.js?v=11"></script>
 </body>
 </html>
