@@ -43,6 +43,7 @@ python -m http.server 8000
 ```
 node tests/check_against_answers.js     # 用網頁同一份 JS 對照標準答案＋邊界反例
 python tools/verify_answers.py          # 另一種語言獨立驗算，不符即失敗
+node tests/blind_check.js               # 盲測：外部出題的兩份檔逐格對答案（見 docs/06）
 node tools/gen_fake_data.js             # 重新產生假資料（固定種子，結果相同）
 ```
 
@@ -55,5 +56,5 @@ node tools/gen_fake_data.js             # 重新產生假資料（固定種子�
 | `index.html`、`css/`、`js/` | 網頁本體（`config` 設定、`parse` 解析、`calc` 計算、`handoff` 假名化與交接包、`charts` 圖表、`ui` 畫面） |
 | `data/` | 虛構假資料與說明 |
 | `tools/` | 假資料產生、Big5 副本、Python 獨立驗算 |
-| `tests/` | Node 測試 |
-| `docs/` | 範圍與驗收答案、Claude × Codex 對齊紀錄、現有方案調查、決策紀錄、時間紀錄、畫面樣板 |
+| `tests/` | Node 測試；`tests/blind/` 為外部獨立出題的盲測檔與標準答案 |
+| `docs/` | 範圍與驗收答案、Claude × Codex 對齊紀錄、現有方案調查、設計理由、盲測紀錄（含截圖）、決策紀錄、時間紀錄、畫面樣板 |
