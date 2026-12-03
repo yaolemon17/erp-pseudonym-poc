@@ -80,7 +80,8 @@
     // 月份保留完整年月（例：2026-10），跨年也不會撞名
     L.push('代號｜分級｜' + cells(R.monthKeys) + '｜變化（百分點）｜本月營收');
     R.customers.forEach(function (c) {
-      var change = c.drop === null ? '—' : (c.drop > 0 ? '↓' : c.drop < 0 ? '↑' : '') + Math.abs(c.drop).toFixed(1);
+      // 顯示到小數一位仍是 0.0 就不加箭頭（避免「↑0.0」讓 AI 誤以為有變化）
+      var change = c.drop === null ? '—' : Math.abs(c.drop) < 0.05 ? '0.0' : (c.drop > 0 ? '↓' : '↑') + Math.abs(c.drop).toFixed(1);
       L.push(cells([codeOf.get(c.ubn), TIER_LABEL[c.tier]].concat(c.series.map(function (s) { return pct(s.margin); }), [change, approx(c.curRev, cfg)])));
     });
     L.push('');
