@@ -201,7 +201,7 @@ if os.environ.get("CROSS_JSON"):
     }
     Path(os.environ["CROSS_JSON"]).write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
 
-# ---------- 斷言：與 docs/01 第 5 節標準答案不符就以非零結束（只在預設檔案＋預設基準日時檢查） ----------
+# ---------- 斷言：與 docs/設計/範圍與驗收答案.md 第 5 節標準答案不符就以非零結束（只在預設檔案＋預設基準日時檢查） ----------
 if len(sys.argv) == 1:
     od = [(base - v["due"]).days for v in valid
           if v["rev"] > 0 and v["due"] and v["due"] < base and (v["paid"] is None or v["paid"] > base)]
@@ -210,7 +210,7 @@ if len(sys.argv) == 1:
     red = sorted("/".join(sorted(names[u])) for u, t in tiers.items() if t == "優先查核")
     watch = sorted("/".join(sorted(names[u])) for u, t in tiers.items() if t == "留意")
     grey = sorted("/".join(sorted(names[u])) for u, t in tiers.items() if t.startswith("待確認"))
-    # v3 標準答案（docs/01 第 5.3 節，先寫答案再改產生器）
+    # v3 標準答案（docs/設計/範圍與驗收答案.md 第 5.3 節，先寫答案再改產生器）
     checks = [
         ("總列數", len(rows), 343),
         ("有效筆數", len(valid), 338),

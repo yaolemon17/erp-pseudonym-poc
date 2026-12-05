@@ -1,7 +1,7 @@
 // 虛構 ERP 訂單明細產生器（全部資料為捏造，與任何真實公司、個人無關）
 // 用法：node tools/gen_fake_data.js
 // 產出：data/虛構_ERP訂單明細_2026-08至10.csv（UTF-8 含 BOM、CRLF）
-// 固定亂數種子：每次執行產出完全相同的檔案。標準答案見 docs/01_範圍與驗收答案.md 第 5 節。
+// 固定亂數種子：每次執行產出完全相同的檔案。標準答案見 docs/設計/範圍與驗收答案.md 第 5 節。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -86,7 +86,7 @@ const customers = {};
 for (let i = 1; i <= 25; i++) { const code = 'K' + String(i).padStart(3, '0'); customers[code] = makeCustomer(code, fakeName()); }
 
 // v3：背景客戶各自的目標毛利率（像真實公司有高有低、帶小數）。售價＝成本÷(1−毛利率) 四捨五入到 2 位小數。
-// 不加每月隨機浮動（兩月相減可能 ≥2 點而誤觸「留意」）。H／I／J 三家用逐月目標，見 docs/01 第 5.3 節。
+// 不加每月隨機浮動（兩月相減可能 ≥2 點而誤觸「留意」）。H／I／J 三家用逐月目標，見 docs/設計/範圍與驗收答案.md 第 5.3 節。
 // 只是查表、不呼叫亂數，所以不會牽動統編、日期、單號等既有亂數序列。
 const BG_MARGIN = {
   K001: 0.225, K002: 0.318, K003: 0.186, K004: { 8: 0.31, 9: 0.31, 10: 0.278 }, // H 毛利小幅下滑
@@ -209,7 +209,7 @@ addRow({ cust: 'K014', prod: 'N-M6', qty: 1000, date: d(9, 5), dateText: '' }); 
 addRow({ cust: 'K015', prod: 'N-M6', qty: 1000, date: d(9, 6), costText: '' });                                 // 單位成本空白
 addRow({ cust: 'K016', prod: 'T-04', qty: 1000, date: d(9, 7), qtyText: '' });                                  // 數量空白
 
-// ---------- v3 新增（docs/01 第 5.3 節）：一律接在最後、日期格式與收款日都寫死，不呼叫亂數，不牽動上面任何一列 ----------
+// ---------- v3 新增（docs/設計/範圍與驗收答案.md 第 5.3 節）：一律接在最後、日期格式與收款日都寫死，不呼叫亂數，不牽動上面任何一列 ----------
 const FIX = { style: 'ad', dueStyle: 'ad', paidStyle: 'ad' };
 // L：逾期 61～90 天（K017 8/02 出貨，給 15 天特殊付款條件，到期 8/17 未收 → 75 天）
 addRow({ ...FIX, cust: 'K017', prod: 'S-M8', qty: 500, date: d(8, 2), due: d(8, 17), paid: null, note: '特殊付款條件 15 天' });

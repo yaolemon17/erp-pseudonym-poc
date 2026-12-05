@@ -1,0 +1,14 @@
+{
+  "name": "erp-pseudonym-poc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ERP 月結檢查 POC：資料最小化、可逆假名化與 AI 交接包，純前端、零外送",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/check_against_answers.js && node tests/cross_check.js && node tests/blind_check.js",
+    "gen-data": "node tools/gen_fake_data.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

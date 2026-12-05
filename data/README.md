@@ -33,6 +33,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_big5_copy.ps1
 
 ## 標準答案與獨立驗算
 
-- 標準答案：`docs/01_範圍與驗收答案.md` 第 5 節（v3 補強見 5.3 節）
+- 標準答案：`docs/設計/範圍與驗收答案.md` 第 5 節（v3 補強見 5.3 節）
 - 獨立驗算（Python，與網頁的 JavaScript 不同實作）：`python tools/verify_answers.py`
 - 兩邊逐項互相比對：`node tests/cross_check.js`（逐客戶 × 逐月收入、成本、分級、逾期明細）

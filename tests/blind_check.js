@@ -37,7 +37,7 @@ function cmp(label, got, want) {
   }
 }
 
-// 已核准的口徑差異（見 docs/06_盲測紀錄.md）：未稅金額空白但數量、單價都有時，
+// 已核准的口徑差異（見 docs/驗證/盲測報告.md）：未稅金額空白但數量、單價都有時，
 // 工具用「數量×單價」補算並標「請核對」；出題答案採「整列待處理」。
 // 兩份盲測各一列，連帶影響該客戶本月與該月總額。必須「完全一致」才算通過：
 // 少一格、多一格或數值不同，都視為非預期差異並回傳失敗。
@@ -159,5 +159,5 @@ if (unexpected.length || missing.length) {
   console.log('結果：失敗');
   process.exit(1);
 }
-console.log('結果：通過（差異全部屬於 docs/06 記載的 ' + APPROVED.length + ' 格已核准口徑差異）');
+console.log('結果：通過（差異全部屬於 docs/驗證/盲測報告.md 記載的 ' + APPROVED.length + ' 格已核准口徑差異）');
 process.exit(0);

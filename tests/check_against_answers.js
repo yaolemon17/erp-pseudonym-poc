@@ -28,7 +28,7 @@ function run(file, expectedEncoding) {
   expect('編碼辨識', dec.encoding, expectedEncoding);
   const p = ERP.parse.parseFile(dec.text, dec.encoding);
   expect('解析成功', p.ok, true);
-  // v3 標準答案：docs/01 第 5.3 節（先寫答案、再改產生器）
+  // v3 標準答案：docs/設計/範圍與驗收答案.md 第 5.3 節（先寫答案、再改產生器）
   expect('檔案列數（不含欄名）', p.totalLines, 343);
   expect('有效筆數', p.records.length, 338);
   expect('待處理', p.pending.map((x) => x.reason).sort(), ['單位成本空白或看不懂', '單據日期空白或看不懂', '數量為零，無法回推單價', '數量空白或看不懂', '統編空白'].sort());
