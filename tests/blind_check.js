@@ -27,11 +27,43 @@ const f2 = x => (Math.round(x * 100) / 100).toFixed(2);
 const f4 = x => x === null ? '不適用' : (Math.round(x * 10000) / 10000).toFixed(4);
 
 let totalDiff = 0;
+let curBlind = '';
+const diffs = [];
 function cmp(label, got, want) {
-  if (String(got) !== String(want)) { totalDiff++; console.log('  ✗ ' + label + '｜工具=' + got + '｜答案=' + want); }
+  if (String(got) !== String(want)) {
+    totalDiff++;
+    diffs.push(curBlind + '｜' + label + '｜' + got + '｜' + want);
+    console.log('  ✗ ' + label + '｜工具=' + got + '｜答案=' + want);
+  }
 }
 
+// 已核准的口徑差異（見 docs/06_盲測紀錄.md）：未稅金額空白但數量、單價都有時，
+// 工具用「數量×單價」補算並標「請核對」；出題答案採「整列待處理」。
+// 兩份盲測各一列，連帶影響該客戶本月與該月總額。必須「完全一致」才算通過：
+// 少一格、多一格或數值不同，都視為非預期差異並回傳失敗。
+const APPROVED = [
+  'blind1.csv｜20001007 本月收入｜4575.00｜4095.00',
+  'blind1.csv｜20001007 本月成本｜2767.00｜2482.00',
+  'blind1.csv｜20001007 本月毛利率｜39.5191｜39.3895',
+  'blind1.csv｜2029-01 收入｜20223.25｜19743.25',
+  'blind1.csv｜2029-01 成本｜13239.33｜12954.33',
+  'blind1.csv｜待處理列 94（未稅金額空白，收入無法確定；不得靜默）｜工具納入計算｜待處理',
+  'blind2.csv｜40001005 本月收入｜3232.00｜2712.00',
+  'blind2.csv｜40001005 本月成本｜2137.00｜1757.00',
+  'blind2.csv｜40001005 本月毛利率｜33.8800｜35.2139',
+  'blind2.csv｜2031-06 收入｜10773.00｜10253.00',
+  'blind2.csv｜2031-06 成本｜8731.00｜8351.00',
+  'blind2.csv｜待處理列 37（未稅金額空白，不得自行當成0或自行改）｜工具納入計算｜待處理',
+];
+const REQUIRED_SECTIONS = ['每客戶本月與上月', '月別總額核對', '逾期明細', '低於成本明細', '待處理明細與影響'];
+
 for (const blind of ['blind1.csv', 'blind2.csv']) {
+  curBlind = blind;
+  for (const h of REQUIRED_SECTIONS) {
+    const s = md.indexOf('## ' + blind), e = md.indexOf('\n## ', s + 5);
+    const sec = s < 0 ? '' : md.slice(s, e < 0 ? undefined : e);
+    if (!sec.includes('### ' + h)) cmp('答案檔缺少區段「' + h + '」', '缺', '有');
+  }
   console.log('\n===== ' + blind + ' =====');
   const buf = fs.readFileSync(path.join(__dirname, 'blind', blind));
   const dec = ERP.parse.decode(buf);
@@ -119,4 +151,13 @@ for (const blind of ['blind1.csv', 'blind2.csv']) {
   cmp('交接包含真名', leak.length, 0);
 }
 console.log('\n差異合計：' + totalDiff);
+const unexpected = diffs.filter(d => !APPROVED.includes(d));
+const missing = APPROVED.filter(a => !diffs.includes(a));
+if (unexpected.length || missing.length) {
+  unexpected.forEach(d => console.log('  非預期差異：' + d));
+  missing.forEach(a => console.log('  已核准差異未出現（口徑或答案已變，請重新確認）：' + a));
+  console.log('結果：失敗');
+  process.exit(1);
+}
+console.log('結果：通過（差異全部屬於 docs/06 記載的 ' + APPROVED.length + ' 格已核准口徑差異）');
 process.exit(0);
